@@ -9,7 +9,22 @@ export default function goalProcesses(pi: ExtensionAPI) {
   let hold: MonitorHold | undefined;
   let release: (() => void) | undefined;
   let disabled: string | undefined;
-  const describe = () => hold?.describe() ?? `inactive: ${disabled ?? "not initialized"}`;
+  // Registration is not activation: Pi applies --tools/--exclude-tools to late
+  // tools too. Re-read the effective set; never change the user's loadout.
+  function unavailable() {
+    if (disabled) return disabled;
+    if (!release) return "not initialized";
+    const active = pi.getActiveTools();
+    if (!active.includes("glue_wait"))
+      return "glue_wait is not enabled by Pi’s active tool selection";
+    if (!active.includes("process") || !active.includes("update_goal"))
+      return "process and update_goal must be enabled";
+    return undefined;
+  }
+  const describe = () => {
+    const reason = unavailable();
+    return reason ? `inactive: ${reason}` : (hold?.describe() ?? "active: no monitor hold");
+  };
   pi.on("session_start", (_, ctx) => {
     const session = ctx.sessionManager.getSessionId();
     release = claim(pi.events, "goal-processes", session, describe);
@@ -33,7 +48,6 @@ export default function goalProcesses(pi: ExtensionAPI) {
       disabled = "pi-processes list protocol unavailable or ambiguous";
       return;
     }
-    hold = new MonitorHold(pi.events, session);
     pi.registerTool({
       name: "glue_wait",
       label: "Wait for monitor event",
@@ -55,12 +69,9 @@ export default function goalProcesses(pi: ExtensionAPI) {
         ),
       }),
       async execute(_, params, signal, _update, toolCtx) {
-        if (
-          !hold ||
-          toolCtx.sessionManager.getSessionId() !== session ||
-          !["process", "update_goal"].every((name) => pi.getActiveTools().includes(name))
-        )
+        if (toolCtx.sessionManager.getSessionId() !== session || unavailable())
           throw new Error("Monitor coordination unavailable.");
+        hold ??= new MonitorHold(pi.events, session);
         await hold.arm(params.targets, signal);
         return {
           content: [
@@ -95,7 +106,14 @@ export default function goalProcesses(pi: ExtensionAPI) {
   pi.on("tool_execution_end", (event) => {
     if (event.toolName === "process") hold?.checkWatches();
   });
-  pi.on("agent_before_settle", () => hold?.beforeSettle());
+  pi.on("agent_before_settle", () => {
+    if (!hold) return;
+    if (unavailable()) {
+      hold.cancel();
+      return;
+    }
+    return hold.beforeSettle();
+  });
   pi.on("agent_settled", (event) => {
     if (event.aborted) hold?.cancel();
   });

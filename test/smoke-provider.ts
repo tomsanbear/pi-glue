@@ -50,6 +50,12 @@ export default function smoke(pi: ExtensionAPI) {
     wait(1),
     wait(2),
   ]);
+  pi.registerCommand("smoke-tools", {
+    description: "Report the effective test tool set",
+    handler: async (_, ctx) => {
+      ctx.ui.notify(pi.getActiveTools().sort().join(","), "info");
+    },
+  });
   pi.registerCommand("smoke-state", {
     description: "Report test-only counters",
     handler: async (_, ctx) => {

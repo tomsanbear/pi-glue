@@ -35,7 +35,7 @@ async function monitorReady(root) {
   }
 }
 
-async function sandbox(t, folders, upstream) {
+async function sandbox(t, folders, upstream, args = []) {
   const root = mkdtempSync(join(tmpdir(), "glue-smoke-"));
   const home = join(root, "agent");
   mkdirSync(home);
@@ -101,6 +101,7 @@ async function sandbox(t, folders, upstream) {
       "faux",
       "--model",
       "local",
+      ...args,
     ],
     { cwd: root, env, stdio: "pipe" },
   );
@@ -191,6 +192,20 @@ test("standalone monitor archive: active without discovery or Subagents", async 
   assert.match(await s.command("glue-cancel"), /active: no monitor hold/);
   assert.match(await s.command("smoke-state"), /fixture 0 true/);
 });
+test("restricted allowlist: diagnostics distinguish an excluded glue_wait without activating it", async (t) => {
+  const s = await sandbox(
+    t,
+    [proc, discovery],
+    [goals, processes],
+    ["--tools", "process,update_goal"],
+  );
+  assert.equal(await s.command("smoke-tools"), "process,update_goal");
+  assert.match(await s.command("glue"), /goal-processes: inactive: glue_wait is not enabled/);
+  assert.match(await s.command("glue-cancel"), /inactive: glue_wait is not enabled/);
+  assert.equal(await s.command("smoke-tools"), "process,update_goal");
+  assert.match(await s.command("smoke-state"), /fixture 0 false/);
+});
+
 test("missing prerequisites: loaded adapters stay inactive", async (t) => {
   const s = await sandbox(t, [proc, sub, discovery], []);
   assert.match(await s.command("glue-subagents"), /inactive: missing loaded package/);

@@ -1,6 +1,6 @@
 # Goal-X + Processes 0.1.0
 
-Install this extracted directory with `pi install /absolute/path/to/package`, then start a fresh session. Tested on Pi 1.10.0 with pi-goal-x 0.36.2 and @aliou/pi-processes 0.14.0. Node 22.19+ and enabled `process` and `update_goal` tools required. The upstream extensions are not included.
+Install this extracted directory with `pi install /absolute/path/to/package`, then start a fresh session. Tested on Pi 1.10.0 with pi-goal-x 0.36.2 and @aliou/pi-processes 0.14.0. Node 22.19+ required. Pi's tool selection must allow `process`, `update_goal` and `glue_wait`. Glue never expands the allowlist. The upstream extensions are not included.
 
 When an active goal has no other work, the agent can call `glue_wait` alone with `{"targets":[{"id":"proc_example","watch":0}]}`. Use a real process ID. Omit `watch` to accept any eligible match on that process. The first selected match or process exit releases the hold. Re-arm after handling the event. Passive monitors never hold a goal. `/glue-cancel` releases the hold without stopping the monitors; an active goal can continue immediately.
 
