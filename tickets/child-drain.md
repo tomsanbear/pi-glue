@@ -1,11 +1,11 @@
 ---
 id: child-drain
 title: Evaluate child process drain and background-work provider registration
-status: todo
+status: done
 priority: p2
 dependencies: [release]
 related: []
-scopes: [subagents, processes]
+scopes: [subagents, processes, contracts, docs, release]
 shared_scopes: [project/tickets]
 paths: []
 tags: [backlog]

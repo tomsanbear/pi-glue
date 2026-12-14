@@ -35,7 +35,7 @@ subagents = ["packages/goal-subagents/src/**", "test/subagents*"]
 processes = ["packages/goal-processes/src/**", "test/processes*"]
 contracts = ["test/contracts/**"]
 release = ["scripts/pack*", "test/smoke*"]
-docs = ["README.md", "COMPATIBILITY.md", "CONTRIBUTING.md", "packages/*/*.md", ".github/**"]
+docs = ["docs/**", "README.md", "COMPATIBILITY.md", "CONTRIBUTING.md", "packages/*/*.md", ".github/**"]
 
 # Optionally map a scope to its owning crate so the Rust backend can expand
 # reverse-dependents (requires `cargo` at runtime).

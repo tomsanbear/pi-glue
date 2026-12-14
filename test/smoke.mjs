@@ -35,7 +35,7 @@ async function monitorReady(root) {
   }
 }
 
-async function sandbox(t, folders, upstream, args = []) {
+async function sandbox(t, folders, upstream, args = [], childFixture = false) {
   const root = mkdtempSync(join(tmpdir(), "glue-smoke-"));
   const home = join(root, "agent");
   mkdirSync(home);
@@ -56,6 +56,7 @@ async function sandbox(t, folders, upstream, args = []) {
     PI_CODING_AGENT_DIR: home,
     PI_OFFLINE: "1",
     PI_TELEMETRY: "0",
+    ...(childFixture ? { PI_SUBAGENT_CHILD: "1", PI_SUBAGENT_DEPTH: "1" } : {}),
   };
   const pkgs = folders.map((folder) => json(`packages/${folder}/package.json`));
   const archives = pkgs.map((p) =>
@@ -171,9 +172,20 @@ async function sandbox(t, folders, upstream, args = []) {
     [sub, "glue-subagents"],
     [proc, "glue-cancel"],
   ])
-    assert.equal(commands.includes(cmd), folders.includes(folder), cmd);
+    assert.equal(
+      commands.includes(cmd),
+      folders.includes(folder) && (!childFixture || folder === discovery),
+      cmd,
+    );
   return { command, root, until };
 }
+
+test("child-marked session: loading process and Glue cannot expand an explicit tool allowlist", async (t) => {
+  const s = await sandbox(t, [discovery, sub, proc], [processes], ["--tools", "read,bash"], true);
+  assert.equal(await s.command("smoke-tools"), "bash,read");
+  assert.match(await s.command("glue"), /goal-processes: inactive: child session/);
+  assert.equal(await s.command("smoke-tools"), "bash,read");
+});
 
 test("offline discovery archive alone: both integrations missing", async (t) => {
   const s = await sandbox(t, [discovery], []);
