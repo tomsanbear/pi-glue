@@ -36,7 +36,7 @@ export default function smoke(pi: ExtensionAPI) {
       fauxToolCall("process", {
         action: "start",
         name: "synthetic monitor",
-        command: `node --input-type=module -e 'import {watch,writeFileSync} from "node:fs"; const seen=new Set(); watch("markers",(_,file)=>{ if(file && !seen.has(file)){ seen.add(file);console.log(file); } }); writeFileSync("listening", "");'`,
+        command: `node --input-type=module -e 'import {connect} from "node:net"; import {createInterface} from "node:readline"; const socket=connect("events.sock"); createInterface({input:socket}).on("line",line=>{const msg=line+"\\n";process.stdout.write(msg,()=>socket.write(msg))});'`,
         notify: {
           logMatches: [
             { pattern: "ready-one", on: "turn" },

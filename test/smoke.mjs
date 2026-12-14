@@ -10,9 +10,9 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  watch,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -27,22 +27,38 @@ const goals = "pi-goal-x",
 const installed = (name) => resolve("node_modules", name);
 const json = (path) => JSON.parse(readFileSync(path, "utf8"));
 
-async function monitorReady(root) {
-  const marker = join(root, "listening");
-  const events = watch(root);
-  try {
-    const signal = AbortSignal.timeout(5000);
-    while (!existsSync(marker)) await once(events, "change", { signal });
-  } finally {
-    events.close();
-  }
+// Unlike fs.watch filename hints, a connected stream proves that the process
+// is listening. Acknowledge each stimulus after the real stdout write.
+async function monitorStream(t, root) {
+  const server = createServer();
+  let socket;
+  const connected = once(server, "connection");
+  t.after(() => {
+    socket?.destroy();
+    server.close();
+  });
+  server.listen(join(root, "events.sock"));
+  await once(server, "listening");
+  return async (marker) => {
+    if (!socket) {
+      const timeout = AbortSignal.timeout(5000);
+      [socket] = await Promise.race([
+        connected,
+        once(timeout, "abort").then(() => {
+          throw new Error("Monitor never connected");
+        }),
+      ]);
+    }
+    const ack = once(socket, "data", { signal: AbortSignal.timeout(5000) });
+    socket.write(`${marker}\n`);
+    assert.equal((await ack)[0].toString(), `${marker}\n`);
+  };
 }
 
 async function sandbox(t, folders, upstream, args = [], childFixture = false) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "glue-smoke-")));
   const home = join(root, "agent");
   mkdirSync(home);
-  mkdirSync(join(root, "markers"));
   let shutdown = async () => {};
   t.after(async () => {
     try {
@@ -410,16 +426,16 @@ test("combined archives: actual Pi, Goal-X, Subagents, process and scripted moni
   assert.match(report, /goal-processes: active: no monitor hold/);
   assert.match(report, /goal-subagents: active: RPC v1/);
   assert.match(await s.command("smoke-state"), /fixture 0 true/);
+  const emit = await monitorStream(t, s.root);
   await s.command("goal-direct Verify the next synthetic events in this sandbox only.");
-  for (const [i, file] of ["ready-one", "ready-two", null].entries()) {
+  for (const [i, marker] of ["ready-one", "ready-two", null].entries()) {
     const call = await s.until(
       (e) => e.type === "tool_execution_end" && e.toolName === "glue_wait",
     );
     assert.equal(call.result.details.targets[0].watch, i);
     await s.until((e) => e.type === "agent_settled");
     assert.match(await s.command("glue"), /waiting for any of 1 targets/);
-    await monitorReady(s.root);
-    if (file) writeFileSync(join(s.root, "markers", file), "");
+    if (marker) await emit(marker);
   }
   const expected = "fixture 4 true pi-goal-event,pi-processes:notification,pi-goal-event";
   assert.equal(await s.command("smoke-state"), expected);
