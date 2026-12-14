@@ -1,7 +1,7 @@
 ---
 id: release-automation
 title: Design staged remote publishing and scheduled compatibility tests
-status: todo
+status: done
 priority: p2
 dependencies: [release]
 related: []
