@@ -55,7 +55,7 @@ async function monitorStream(t, root) {
   };
 }
 
-async function sandbox(t, folders, upstream, args = [], childFixture = false) {
+async function sandbox(t, folders, upstream, args = [], childFixture = false, prefixProbe) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "glue-smoke-")));
   const home = join(root, "agent");
   mkdirSync(home);
@@ -75,6 +75,7 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
     PI_CODING_AGENT_DIR: home,
     PI_OFFLINE: "1",
     PI_TELEMETRY: "0",
+    ...(prefixProbe ? { GLUE_PREFIX_PROBE: prefixProbe } : {}),
     ...(childFixture ? { PI_SUBAGENT_CHILD: "1", PI_SUBAGENT_DEPTH: "1" } : {}),
   };
   const pkgs = folders.map((folder) => json(`packages/${folder}/package.json`));
@@ -419,6 +420,59 @@ test("missing prerequisites: loaded adapters stay inactive", async (t) => {
   assert.match(await s.command("glue-cancel"), /inactive: missing loaded package/);
   assert.match(await s.command("smoke-state"), /fixture 0 false/);
 });
+test("wait intent: identical public activity through three idle checkpoints precedes opposite needs", async (t) => {
+  const traces = [];
+  for (const scenario of ["blocked", "productive", "explicit"]) {
+    const s = await sandbox(t, [discovery, proc], [goals, processes], [], false, scenario);
+    await monitorStream(t, s.root);
+    await s.command("goal-direct Monitor the synthetic build and finish any independent work.");
+    const trace = [];
+    for (let i = 0; i < 4; i++) {
+      const event = await s.until(
+        (e) =>
+          e.type === "extension_ui_request" &&
+          e.method === "notify" &&
+          e.message.startsWith("prefix "),
+      );
+      const sample = JSON.parse(event.message.slice(7));
+      assert.equal(sample.launch, "pi-goal-event");
+      assert.equal(sample.outcome, "completed");
+      assert.equal(sample.requested, false);
+      assert.equal(sample.pending, false);
+      assert.deepEqual(sample.goal, { focused: true, status: "running", tasks: 0, backoff: false });
+      assert.deepEqual(sample.tools, i === 0 ? ["process"] : []);
+      assert.deepEqual(sample.matches, []);
+      assert.equal(sample.monitors.length, 1);
+      assert.equal(sample.monitors[0].status, "running");
+      assert.ok(sample.monitors[0].wake.watches.some((w) => w.on === "turn" && !w.fired));
+      trace.push(sample);
+    }
+    traces.push(trace);
+    const path = join(s.root, "independent.txt");
+    if (scenario === "blocked") {
+      await s.until(
+        (e) =>
+          e.type === "extension_ui_request" &&
+          e.method === "notify" &&
+          /no tool call in 4 automatic turns/i.test(e.message),
+      );
+      assert.equal(existsSync(path), false);
+    } else {
+      if (scenario === "productive") {
+        await s.until((e) => e.type === "tool_execution_end" && e.toolName === "write");
+        assert.equal(readFileSync(path, "utf8"), "verified");
+      } else assert.equal(existsSync(path), false);
+      await s.until((e) => e.type === "tool_execution_end" && e.toolName === "glue_wait");
+      await s.until((e) => e.type === "agent_settled");
+      assert.match(await s.command("glue"), /waiting for any of 1 targets/);
+      await s.command("goal-pause");
+      assert.match(await s.command("glue-cancel"), /Monitor hold released/);
+    }
+  }
+  assert.deepEqual(traces[0], traces[1]);
+  assert.deepEqual(traces[0], traces[2]);
+});
+
 test("combined archives: actual Pi, Goal-X, Subagents, process and scripted monitor rearming", async (t) => {
   const s = await sandbox(t, [discovery, sub, proc], [goals, agents, processes]);
   assert.match(await s.command("glue-subagents"), /active: RPC v1/);

@@ -156,6 +156,59 @@ function fixture(t) {
   return { ctx, state, core, bus, sent, scheduler, bridge, add };
 }
 
+test("default Goal-X refuses a fresh event-only declaration and supplies no token to wake", (t) => {
+  const h = fixture(t);
+  h.scheduler.begin(h.ctx);
+  const result = h.scheduler.declare(h.ctx, {
+    kind: "wait",
+    reason: "Next selected match",
+    deadline: new Date(Date.now() + 60_000).toISOString(),
+  });
+  assert.equal(result.terminate, false);
+  assert.match(result.content[0].text, /New waits require strictExecutionContract=true/);
+  assert.equal(result.details.waitToken, undefined);
+  assert.equal(h.core.state.goal.scheduler.wait, undefined);
+  h.scheduler.settled(h.ctx);
+  assert.equal(h.sent.length, 1);
+});
+
+test("zero-tool policies: every pre-pause idle threshold suppresses the next dispatch", (t) => {
+  // Both policies see exactly the same prefix in the blocked and productive
+  // futures. The scheduler sink records a dispatch immediately, without sleeps.
+  for (const threshold of [0, 1, 2, 3]) {
+    const h = fixture(t);
+    h.bus.on("processes:request:list", ({ reply }) => reply([monitor("events")]));
+    h.scheduler.begin(h.ctx);
+    h.scheduler.noteTool();
+    for (let i = 0; i < threshold; i++) {
+      h.scheduler.settled(h.ctx);
+      assert.equal(h.sent.length, i + 1);
+      h.scheduler.begin(h.ctx);
+      h.scheduler.message(h.ctx, h.sent[i]);
+    }
+    const prior = h.sent.length;
+    h.bus.emit("processes:request:list", {
+      reply: (rows) => {
+        const armed = rows.some(
+          (row) =>
+            row.status === "running" &&
+            row.wake.watches.some((w) => w.on === "turn" && (w.repeat || !w.fired)),
+        );
+        if (armed) h.bus.emit("pi-goal:busy", { source: "fixture-candidate", count: 1 });
+      },
+    });
+    h.scheduler.settled(h.ctx);
+    assert.equal(h.sent.length, prior, "no next turn even if it could do independent work");
+    assert.equal(h.core.state.goal.status, "active");
+    h.bus.emit("pi-goal:busy", { source: "fixture-candidate", count: 0 });
+    assert.equal(
+      h.sent.length,
+      prior + 1,
+      "only releasing the inferred hold makes that turn available",
+    );
+  }
+});
+
 test("monitor control: three persistent watches alone cause four idle checkpoints then pause", (t) => {
   const h = fixture(t);
   h.bus.on("processes:request:list", ({ reply }) =>

@@ -31,25 +31,96 @@ export default function smoke(pi: ExtensionAPI) {
     }
     return fauxAssistantMessage(fauxToolCall("glue_wait", { targets: [{ id, watch }] }));
   };
-  faux.setResponses([
-    fauxAssistantMessage(
-      fauxToolCall("process", {
-        action: "start",
-        name: "synthetic monitor",
-        command: `node --input-type=module -e 'import {connect} from "node:net"; import {createInterface} from "node:readline"; const socket=connect("events.sock"); createInterface({input:socket}).on("line",line=>{const msg=line+"\\n";process.stdout.write(msg,()=>socket.write(msg))});'`,
-        notify: {
-          logMatches: [
-            { pattern: "ready-one", on: "turn" },
-            { pattern: "ready-two", on: "context" },
-            { pattern: "next", repeat: true, on: "context" },
-          ],
+  const start = fauxAssistantMessage(
+    fauxToolCall("process", {
+      action: "start",
+      name: "synthetic monitor",
+      command: `node --input-type=module -e 'import {connect} from "node:net"; import {createInterface} from "node:readline"; const socket=connect("events.sock"); createInterface({input:socket}).on("line",line=>{const msg=line+"\\n";process.stdout.write(msg,()=>socket.write(msg))});'`,
+      notify: {
+        logMatches: [
+          { pattern: "ready-one", on: "turn" },
+          { pattern: "ready-two", on: "context" },
+          { pattern: "next", repeat: true, on: "context" },
+        ],
+      },
+    }),
+  );
+  faux.setResponses([start, wait(0), wait(1), wait(2)]);
+
+  // Only the scripted provider knows the next response. The observation hook
+  // reads the public boundary, tool actions and live wake metadata, not that script.
+  const scenario = process.env.GLUE_PREFIX_PROBE;
+  if (scenario) {
+    const idle = () => fauxAssistantMessage("Monitoring the next event.");
+    const work = fauxAssistantMessage(
+      fauxToolCall("write", { path: "independent.txt", content: "verified" }),
+    );
+    faux.setResponses([
+      start,
+      idle(),
+      idle(),
+      idle(),
+      idle(),
+      ...(scenario === "productive"
+        ? [work, wait(0)]
+        : scenario === "explicit"
+          ? [wait(0)]
+          : [idle()]),
+    ]);
+    let tools: string[] = [];
+    pi.on("tool_execution_end", (event) => {
+      tools.push(event.toolName);
+    });
+    pi.on("agent_before_settle", async (event, ctx) => {
+      const sessionId = ctx.sessionManager.getSessionId();
+      const requestId = crypto.randomUUID();
+      const goal = await new Promise((resolve, reject) => {
+        const off = pi.events.on(`pi-goal:rpc:v1:reply:${requestId}`, (raw) => {
+          clearTimeout(timer);
+          off();
+          const response = raw as {
+            ok: boolean;
+            data: {
+              sessionId: string;
+              focused: boolean;
+              goal: { status: { code: string }; taskTree: unknown[] };
+              settings: { idleContinuationBackoff: boolean };
+            };
+          };
+          if (!response.ok || response.data.sessionId !== sessionId)
+            return reject(new Error("Invalid dashboard response"));
+          const { focused, goal, settings } = response.data;
+          resolve({
+            focused,
+            status: goal.status.code,
+            tasks: goal.taskTree.length,
+            backoff: settings.idleContinuationBackoff,
+          });
+        });
+        const timer = setTimeout(() => {
+          off();
+          reject(new Error("No dashboard response"));
+        }, 2000);
+        pi.events.emit("pi-goal:rpc:v1:request", {
+          v: 1,
+          requestId,
+          sessionId,
+          method: "snapshot",
+        });
+      });
+      let monitors: unknown;
+      pi.events.emit("processes:request:list", {
+        reply: (rows: { status: string; wake: unknown }[]) => {
+          monitors = rows.map(({ status, wake }) => ({ status, wake }));
         },
-      }),
-    ),
-    wait(0),
-    wait(1),
-    wait(2),
-  ]);
+      });
+      ctx.ui.notify(
+        `prefix ${JSON.stringify({ launch: launches.at(-1), tools, outcome: event.outcome, requested: event.continue, canContinue: event.context.canContinue, pending: ctx.hasPendingMessages(), goal, matches, monitors })}`,
+        "info",
+      );
+      tools = [];
+    });
+  }
   pi.registerCommand("smoke-tools", {
     description: "Report the effective test tool set",
     handler: async (_, ctx) => {

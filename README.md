@@ -30,6 +30,8 @@ While `pi-goal-subagents-bridge` is loaded, the new fleet integration abstains. 
 
 ## Monitor example
 
+A watch can wake Pi, but it does not tell Goal-X when to stop scheduling work. [Why Glue still needs an explicit wait](docs/wait-intent.md) compares identical monitor activity with different next steps.
+
 Give Pi a request like:
 
 > While this goal is active, monitor build output for “ready” and “failed”. Finish independent work first. When you need the next event, use glue_wait. Check the result, handle it and re-arm if the goal still depends on another event.
