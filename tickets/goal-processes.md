@@ -1,7 +1,7 @@
 ---
 id: goal-processes
 title: Wait for the next monitor event without pausing active goals
-status: todo
+status: done
 priority: p1
 dependencies: [compatibility]
 related: []

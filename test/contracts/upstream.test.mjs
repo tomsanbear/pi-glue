@@ -5,8 +5,10 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { setImmediate as nextEvent } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
+import { MonitorHold, source } from "../../packages/goal-processes/src/monitor.ts";
 import { Bridge } from "../../packages/goal-subagents/src/bridge.ts";
 
 const goalRoot = path.resolve("node_modules/pi-goal-x");
@@ -153,6 +155,218 @@ function fixture(t) {
   });
   return { ctx, state, core, bus, sent, scheduler, bridge, add };
 }
+
+test("monitor control: three persistent watches alone cause four idle checkpoints then pause", (t) => {
+  const h = fixture(t);
+  h.bus.on("processes:request:list", ({ reply }) =>
+    reply(["events", "space", "health"].map(monitor)),
+  );
+  h.scheduler.begin(h.ctx);
+  h.scheduler.noteTool();
+  h.scheduler.settled(h.ctx);
+  for (let i = 0; i < 4; i++) {
+    assert.equal(h.sent.length, i + 1);
+    h.scheduler.begin(h.ctx);
+    h.scheduler.message(h.ctx, h.sent[i]);
+    h.scheduler.settled(h.ctx);
+  }
+  assert.equal(h.sent.length, 4);
+  assert.equal(h.core.state.goal.status, "paused");
+  assert.match(h.core.state.goal.pauseReason, /no tool call in 4/);
+});
+
+function monitor(id) {
+  return {
+    id,
+    status: "running",
+    wake: {
+      watches: [
+        {
+          pattern: "ready",
+          on: "turn",
+          stream: "both",
+          mode: "literal",
+          repeat: true,
+          fired: false,
+        },
+      ],
+    },
+  };
+}
+
+// Bind a deterministic monitor bus and read-only dashboard to the real scheduler.
+function monitors(t) {
+  const h = fixture(t);
+  const rows = ["events", "space", "health"].map(monitor);
+  const counts = [];
+  const options = { strict: false, otherSession: false };
+  h.bus.on("pi-goal:busy", (event) => {
+    if (event.source === source) counts.push(event.count);
+  });
+  h.bus.on("processes:request:list", ({ reply }) => reply(rows));
+  h.bus.on("pi-goal:rpc:v1:request", ({ requestId, method, sessionId }) => {
+    const g = h.core.state.goal;
+    const data =
+      method === "settings"
+        ? { v: 1, effective: { strictExecutionContract: options.strict } }
+        : {
+            v: 1,
+            sessionId: options.otherSession ? "other" : sessionId,
+            focused: true,
+            goal: { id: g.id, status: { code: g.status === "active" ? "running" : g.status } },
+          };
+    h.bus.emit(`pi-goal:rpc:v1:reply:${requestId}`, { v: 1, requestId, ok: true, data });
+  });
+  const hold = new MonitorHold(h.bus, "parent");
+  t.after(() => hold.dispose());
+  const fire = (processId, matcherIndex = 0) =>
+    h.bus.emit("processes:notification", {
+      kind: "log_match",
+      processId,
+      attention: "turn",
+      logMatch: { pattern: "ready", mode: "literal", stream: "stdout", matcherIndex },
+    });
+  const arm = async () => {
+    h.scheduler.noteTool();
+    await hold.arm([{ id: "events", watch: 0 }, { id: "space" }]);
+    await hold.beforeSettle();
+    h.scheduler.settled(h.ctx);
+  };
+  h.scheduler.begin(h.ctx);
+  return { ...h, rows, counts, hold, fire, arm, options };
+}
+
+test("monitor waits survive unrelated activity and rearm across six real scheduler settlements", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  h.fire("health");
+  h.fire("events", 1);
+  await nextEvent();
+  assert.equal(h.sent.length, 0);
+  for (let i = 0; i < 6; i++) {
+    h.fire(i % 2 ? "events" : "space");
+    // A native notification owns the turn, not a second Glue dispatch.
+    h.scheduler.begin(h.ctx);
+    h.scheduler.message(h.ctx, { role: "custom", customType: "pi-processes:notification" });
+    await nextEvent();
+    assert.equal(h.counts.at(-1), 0);
+    await h.arm();
+    assert.equal(h.sent.length, 0);
+    assert.equal(h.core.state.goal.status, "active");
+  }
+  assert.equal(
+    h.rows.every((r) => r.status === "running"),
+    true,
+  );
+  assert.equal(h.counts.filter((n) => n === 0).length, 6);
+});
+
+test("duplicate exit releases only the monitor; fleet draining allows one continuation", async (t) => {
+  const h = monitors(t);
+  h.add("child");
+  h.bridge.start("parent");
+  await h.bridge.flush();
+  await h.arm();
+  h.bus.emit("processes:ended", { id: "space" });
+  h.bus.emit("processes:ended", { id: "space" });
+  await nextEvent();
+  assert.deepEqual(h.counts, [1, 1, 0]);
+  assert.equal(h.sent.length, 0);
+  h.state.asyncJobs.clear();
+  await h.bridge.flush();
+  assert.equal(h.sent.length, 1);
+});
+
+test("a context-only monitor lets the scheduler dispatch once, leaving passive watchers alone", async (t) => {
+  const h = monitors(t);
+  h.rows[0].wake.watches[0].on = "context";
+  await h.arm();
+  h.fire("events");
+  h.fire("events");
+  await nextEvent();
+  assert.equal(h.sent.length, 1);
+  h.fire("events");
+  await nextEvent();
+  assert.equal(h.sent.length, 1);
+});
+
+test("replaying a monitor hold cannot reset Goal-X’s 60-minute fallback", async (t) => {
+  const h = monitors(t);
+  const start = Date.now();
+  const clock = t.mock.method(Date, "now", () => start);
+  await h.arm();
+  clock.mock.mockImplementation(() => start + 59 * 60_000);
+  await h.hold.beforeSettle();
+  h.scheduler.schedule(h.ctx);
+  assert.equal(h.sent.length, 0);
+  clock.mock.mockImplementation(() => start + 60 * 60_000);
+  h.scheduler.schedule(h.ctx);
+  assert.equal(h.sent.length, 1);
+});
+
+test("a manual pause is never reversed by a match or teardown", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  h.core.state.goal.status = "paused";
+  h.core.state.goal.autoContinue = false;
+  h.fire("events");
+  await nextEvent();
+  h.hold.dispose();
+  assert.equal(h.counts.at(-1), 0);
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.core.state.goal.status, "paused");
+});
+
+test("fresh focus cannot inherit a wait at settlement; stale callbacks do not cancel a replacement", async (t) => {
+  const h = monitors(t);
+  await h.hold.arm([{ id: "events" }]);
+  h.core.state.goal.id = "replacement";
+  await h.hold.beforeSettle();
+  assert.equal(h.counts.at(-1), 0);
+  await h.hold.arm([{ id: "events" }]);
+  h.fire("events");
+  await h.hold.arm([{ id: "space" }]);
+  await nextEvent();
+  assert.equal(h.counts.at(-1), 1);
+  h.hold.dispose();
+  h.hold.dispose();
+  h.fire("space");
+  await nextEvent();
+  assert.deepEqual(h.counts, [1, 0, 1, 0, 1, 0]);
+});
+
+test("changed watches fail open; disabled, previously fired and unknown monitors are not admitted", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  h.rows[0].wake.watches[0].pattern = "changed";
+  h.bus.emit("processes:changed", {});
+  await nextEvent();
+  assert.equal(h.sent.length, 1);
+  Object.assign(h.rows[0].wake.watches[0], { repeat: false, fired: true });
+  await assert.rejects(h.hold.arm([{ id: "events" }]), /eligible/);
+  await assert.rejects(h.hold.arm([{ id: "absent" }]), /running processes/);
+  h.options.strict = true;
+  await assert.rejects(h.hold.arm([{ id: "health" }]), /strict/);
+  h.options.strict = false;
+  h.options.otherSession = true;
+  await assert.rejects(h.hold.arm([{ id: "health" }]), /focused/);
+  assert.equal(h.counts.at(-1), 0);
+});
+
+test("abort and events during admission never leave a hold behind", async (t) => {
+  const h = monitors(t);
+  const arming = h.hold.arm([{ id: "events" }]);
+  h.fire("events");
+  await assert.rejects(arming, /changed/);
+  const controller = new AbortController();
+  const next = h.hold.arm([{ id: "events" }], controller.signal);
+  controller.abort();
+  await assert.rejects(next);
+  const last = h.hold.arm([{ id: "events" }]);
+  h.hold.dispose();
+  await assert.rejects(last);
+  assert.deepEqual(h.counts, []);
+});
 
 test("negative control: real goal-x requeues and pauses despite real subagents active work", (t) => {
   const h = fixture(t);
