@@ -1,7 +1,7 @@
 ---
 id: foundation
 title: Initialize independent Pi package workspaces and development checks
-status: todo
+status: done
 priority: p0
 dependencies: []
 related: []

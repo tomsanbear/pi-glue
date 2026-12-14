@@ -1,0 +1,37 @@
+{
+  "name": "pi-glue-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "node --experimental-strip-types --test 'test/*.test.ts' 'test/contracts/*.test.mjs'",
+    "check": "npm run typecheck && npm run lint && npm test && tkt lint",
+    "pack:local": "npm run build && node scripts/pack.mjs",
+    "smoke": "node --test test/smoke.mjs",
+    "verify": "npm run check && npm run pack:local && npm run smoke"
+  },
+  "devDependencies": {
+    "@aliou/pi-processes": "0.14.0",
+    "@biomejs/biome": "2.3.0",
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-tui": "1.10.0",
+    "@types/node": "24.10.1",
+    "esbuild": "0.27.3",
+    "jiti": "2.7.0",
+    "pi-goal-x": "0.36.2",
+    "pi-subagents": "0.90.0",
+    "typebox": "1.3.27",
+    "typescript": "5.9.3"
+  }
+}
