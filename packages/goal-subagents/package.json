@@ -1,5 +1,5 @@
 {
-  "name": "@tomsanbear/pi-glue-goal-subagents",
+  "name": "@pi-glue/goal-subagents",
   "version": "0.1.0",
   "description": "Hold automatic Goal-X continuations while Subagents work",
   "license": "MIT",

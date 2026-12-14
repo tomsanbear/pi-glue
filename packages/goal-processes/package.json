@@ -1,5 +1,5 @@
 {
-  "name": "@tomsanbear/pi-glue-goal-processes",
+  "name": "@pi-glue/goal-processes",
   "version": "0.1.0",
   "description": "Explicit event-driven Goal-X waits for pi-processes monitors",
   "license": "MIT",

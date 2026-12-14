@@ -2,11 +2,11 @@
 
 Local Pi extensions for coordinating Goal-X with background work. **Local builds: discovery 0.2.0 and bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
 
-| Install the directory under `artifacts/` | When you need it |
-| --- | --- |
-| `pi-glue` | `/glue` shows loaded versions, unmet prerequisites and live bridge status. Optional. |
-| `goal-subagents` | Hold automatic goal continuations while the current parent has active fleet entries. |
-| `goal-processes` | Let the agent explicitly wait for the next monitor event instead of spending idle goal turns. |
+| Package name | Directory under `artifacts/` | When you need it |
+| --- | --- | --- |
+| `pi-glue` | `pi-glue` | `/glue` shows loaded versions, unmet prerequisites and live bridge status. Optional. |
+| `@pi-glue/goal-subagents` | `goal-subagents` | Hold automatic goal continuations while the current parent has active fleet entries. |
+| `@pi-glue/goal-processes` | `goal-processes` | Let the agent explicitly wait for the next monitor event instead of spending idle goal turns. |
 
 Each archive includes one bundled extension, its manifest, README and MIT license. The bridges operate independently. Discovery offers optional, offline installation. No package includes upstream plugins or downloads code. See [compatibility](COMPATIBILITY.md) before enabling a bridge.
 

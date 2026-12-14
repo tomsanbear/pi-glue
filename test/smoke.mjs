@@ -232,7 +232,7 @@ test("child-marked session: loading process and Glue cannot expand an explicit t
   assert.equal(await s.command("smoke-tools"), "bash,read");
 });
 
-const label = (id) => `@tomsanbear/pi-glue-${id}@0.1.0`;
+const label = (id) => `@pi-glue/${id}@0.1.0`;
 const destination = (s, id) => join(s.root, "agent", `pi-glue-${id}-0.1.0`);
 const settings = (s) => join(s.root, "agent", "settings.json");
 const artifacts = realpathSync("artifacts");
@@ -256,6 +256,8 @@ test("guided installation: selection, cancellation, approval, repeat, and activa
   const s = await sandbox(t, [discovery], [goals, agents, processes]);
   const before = snapshot(s);
   const previous = json(settings(s));
+  const report = await s.command("glue");
+  for (const id of [sub, proc]) assert.ok(report.includes(`@pi-glue/${id} not loaded`));
   await s.command("glue install", (e) => {
     assert.equal(e.method, "select");
     return { cancelled: true };

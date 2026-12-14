@@ -25,7 +25,7 @@ export default function discovery(pi: ExtensionAPI) {
         const reason = inactiveReason(id, found, VERSION, inChild());
         const fallback = reason
           ? `inactive: ${reason}`
-          : `eligible by version; @tomsanbear/pi-glue-${id} not loaded`;
+          : `eligible by version; @pi-glue/${id} not loaded`;
         lines.push(`${id}: ${live ?? fallback}`);
       }
       ctx.ui.notify(lines.join("\n"), "info");

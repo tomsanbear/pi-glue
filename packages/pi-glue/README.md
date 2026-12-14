@@ -1,6 +1,10 @@
 # pi-glue 0.2.0
 
-Install this extracted directory with `pi install /absolute/path/to/package` and start a fresh Pi 1.10 session. Requires Node 22.19+. No bridge code or upstream plugins are included. `/glue` reports loaded versions, unmet prerequisites, conflicts and bridge status without changing settings.
+Install discovery with `pi install npm:pi-glue` or use `pi install /absolute/path/to/package` for an extracted archive. Start a fresh Pi 1.10 session. Requires Node 22.19+. No bridge code or upstream plugins are included. `/glue` reports loaded versions, unmet prerequisites, conflicts and bridge status without changing settings.
+
+## Install a bridge directly
+
+With the corresponding upstream plugins already installed, choose `pi install npm:@pi-glue/goal-subagents` or `pi install npm:@pi-glue/goal-processes`. Both work without discovery. Install only the bridges you need. Restart Pi between jobs.
 
 ## Add a bridge offline
 
