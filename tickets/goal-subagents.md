@@ -1,7 +1,7 @@
 ---
 id: goal-subagents
 title: Port the event-driven fleet bridge without double ownership
-status: todo
+status: done
 priority: p1
 dependencies: [compatibility]
 related: []
