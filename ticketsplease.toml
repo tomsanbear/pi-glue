@@ -1,0 +1,67 @@
+schema_version = 1
+tickets_dir = "tickets"
+default_base = "main"
+
+[guard]
+# A declared-area overlap with an open sibling is a non-failing WARN by default
+# (exit 0); an under-declaration (scope escape) always fails (exit 6). Set true
+# (or pass `guard --strict`) to make an overlap gate too.
+# gate_collisions = false
+
+# Defaults are written into ticket frontmatter; explicit exclusive scopes win.
+[defaults]
+shared_scopes = ["project/tickets"]
+# Written into new tickets (and claimed tickets missing a watch key).
+# Explicit watch = [] opts out.
+# watch = [{ on = "done", of = "dependencies", reason = "Re-read if a dependency changed what this assumed." }]
+
+[output]
+# Detail commands show full threads; collections show counts. Comment reads
+# union this worktree with the matching tkt/<id> branch by default.
+comments = "auto"
+comment_source = "all"
+
+[language]
+# "none" = path-glob scopes only; "rust" = also expand via the cargo crate graph.
+backend = "none"
+
+# Map abstract scope names to path globs. Tickets reference these stable names.
+[scopes]
+"project/tickets" = ["tickets/**", "ticketsplease.toml", ".ticketsplease/**"]
+workspace = ["package*.json", "tsconfig.json", "biome.json", ".gitignore", "LICENSE", "packages/*/package.json"]
+core = ["shared/**", "test/core*", "scripts/build.*"]
+discovery = ["packages/pi-glue/src/**"]
+subagents = ["packages/goal-subagents/src/**", "test/subagents*"]
+processes = ["packages/goal-processes/src/**", "test/processes*"]
+contracts = ["test/contracts/**"]
+release = ["scripts/pack*", "test/smoke*"]
+docs = ["*.md", "packages/*/*.md", ".github/**"]
+
+# Optionally map a scope to its owning crate so the Rust backend can expand
+# reverse-dependents (requires `cargo` at runtime).
+[scope_crates]
+# "core" = "my-core-crate"
+
+# Name a forked/external dependency (pinned via `git = … rev = …`) as a scope.
+# The guard flags a branch that bumps the pin (matched by `repo`) or edits an
+# in-tree fork `paths` glob, against tickets declaring the same scope.
+[external_scopes]
+# "sqlparser-fork" = { repo = "tomsanbear/sqlparser", paths = [] }
+
+# Tune how costly an exclusive overlap on a scope is for tracks/next
+# (--max-overlap): weight 0 = free to co-edit (an additive hub), higher =
+# riskier. Default 1; a shared-by-both claim is always free.
+[scope_policy]
+# "core" = { weight = 0 }
+
+# Opt-in coupling cost for a `related` link. Default 0 = related stays
+# invisible to tracks/next/lanes/why (queryable/graphable only; never gates
+# ready or cycle detection). A positive value is gated by --max-overlap.
+[scheduler]
+# related_weight = 0
+
+# Where the local skill symlink is recorded as ignored when git does not already
+# ignore it: "gitignore" (this repo's .gitignore) or "exclude" (.git/info/exclude,
+# clone-local and never committed, e.g. in a fork whose .gitignore is upstream's).
+[skill]
+# link_ignore = "gitignore"
