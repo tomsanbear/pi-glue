@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem with pi-glue.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "Use a minimal example. Do not upload session files, secrets, private logs or project paths. Planning and progress live in Ticketsplease."
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions and platform
+      description: Include OS, Node, Pi, Glue packages and relevant upstream plugin versions. Include sanitized /glue status if available.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the minimal plugin combination, wait or fleet conditions and notification mode.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include any exact pause reason, unexpected continuation or diagnostic after redaction.
+    validations:
+      required: true

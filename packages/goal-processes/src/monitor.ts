@@ -33,6 +33,9 @@ function select(bus: Bus, targets: Target[]) {
         !w ||
         (w.on !== "turn" && w.on !== "context") ||
         typeof w.pattern !== "string" ||
+        !w.pattern ||
+        (w.mode !== "literal" && w.mode !== "regex") ||
+        (w.stream !== "stdout" && w.stream !== "stderr" && w.stream !== "both") ||
         typeof w.repeat !== "boolean" ||
         typeof w.fired !== "boolean" ||
         (!w.repeat && w.fired)
@@ -115,7 +118,12 @@ export class MonitorHold {
     if (!wait) return;
     const n = record(raw);
     const match = record(n?.logMatch);
-    if (n?.kind !== "log_match" || !match) return;
+    if (
+      n?.kind !== "log_match" ||
+      !match ||
+      (match.stream !== "stdout" && match.stream !== "stderr")
+    )
+      return;
     if (
       wait.definitions.some(
         (d) =>
