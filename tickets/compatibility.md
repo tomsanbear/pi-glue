@@ -1,7 +1,7 @@
 ---
 id: compatibility
 title: Diagnose loaded packages and build selective standalone bundles
-status: todo
+status: done
 priority: p0
 dependencies: [foundation]
 related: []
