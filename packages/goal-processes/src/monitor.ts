@@ -61,6 +61,7 @@ type Wait = {
 
 export class MonitorHold {
   private current?: Wait;
+  private pending?: Wait;
   private bus: Bus;
   private session: string;
   private off: (() => void)[];
@@ -70,13 +71,24 @@ export class MonitorHold {
     this.off = [
       bus.on("processes:notification", (raw) => this.match(raw)),
       bus.on("processes:ended", (raw) => {
-        if (this.current?.targets.some((t) => t.id === record(raw)?.id)) this.consume();
+        const id = record(raw)?.id;
+        for (const wait of [this.current, this.pending]) {
+          if (wait?.targets.some((t) => t.id === id)) this.consume(wait);
+        }
       }),
       bus.on("processes:changed", () => this.checkWatches()),
     ];
   }
+  status() {
+    const wait = this.current ?? this.pending;
+    return {
+      state: !wait ? "idle" : wait.release ? "released" : wait.goal ? "armed" : "validating",
+      goal: wait?.goal,
+      targets: wait?.targets.map((target) => ({ ...target })) ?? [],
+    };
+  }
   describe() {
-    if (!this.current) return "active: no monitor hold";
+    if (!this.current) return this.pending ? "active: validating wait" : "active: no monitor hold";
     if (this.current.release) return "active: event received";
     return this.current.goal
       ? `active: waiting for any of ${this.current.targets.length} targets`
@@ -87,9 +99,9 @@ export class MonitorHold {
   }
   async arm(targets: Target[], signal?: AbortSignal) {
     if (!this.off.length) throw new Error("Session ended.");
+    if (this.pending) throw new Error("Monitor registration in progress.");
     if (this.current?.release) this.cancel();
-    if (this.current)
-      throw new Error("A wait is already armed. Cancel it before changing targets.");
+    const previous = this.current;
     const wait: Wait = {
       targets,
       definitions: select(this.bus, targets),
@@ -97,25 +109,40 @@ export class MonitorHold {
     };
     // Capture events even while the snapshot request is pending. Do not publish
     // a positive count until both providers confirm the dependency.
-    this.current = wait;
+    // Keep the old selection live throughout admission. Neither a replay nor a
+    // replacement should pulse busy through zero or restart the fallback timer.
+    this.pending = wait;
     try {
       const guard = signal
         ? AbortSignal.any([signal, wait.controller.signal])
         : wait.controller.signal;
-      const id = await runningGoal(this.bus, this.session, guard);
+      const id = await runningGoal(this.bus, this.session, guard).catch((error) => {
+        // A rejected candidate leaves its predecessor intact, but losing Goal-X
+        // eligibility invalidates both. Never cancel a newer registration.
+        if (!guard.aborted && this.pending === wait) this.cancel();
+        throw error;
+      });
       guard.throwIfAborted();
-      if (this.current !== wait || wait.release || !this.unchanged(wait))
+      if (previous && previous.goal !== id) {
+        this.cancel();
+        throw new Error("Focused goal changed; review its dependencies before waiting.");
+      }
+      if (this.current !== previous || previous?.release || wait.release || !this.unchanged(wait))
         throw new Error("Monitor changed during registration; review recent events.");
       wait.goal = id;
-      this.publish(1);
-    } catch (error) {
-      if (this.current === wait) this.cancel();
-      throw error;
+      this.current = wait;
+      this.pending = undefined;
+      previous?.controller.abort();
+      if (!previous) this.publish(1);
+    } finally {
+      if (this.pending === wait) {
+        this.pending = undefined;
+        if (wait.release) clearImmediate(wait.release);
+        wait.controller.abort();
+      }
     }
   }
   private match(raw: unknown) {
-    const wait = this.current;
-    if (!wait) return;
     const n = record(raw);
     const match = record(n?.logMatch);
     if (
@@ -124,20 +151,22 @@ export class MonitorHold {
       (match.stream !== "stdout" && match.stream !== "stderr")
     )
       return;
-    if (
-      wait.definitions.some(
-        (d) =>
-          d.id === n.processId &&
-          d.selected.some(
-            (w) =>
-              w.index === match.matcherIndex &&
-              w.pattern === match.pattern &&
-              w.mode === match.mode &&
-              (w.stream === "both" || w.stream === match.stream),
-          ),
+    for (const wait of [this.current, this.pending]) {
+      if (
+        wait?.definitions.some(
+          (d) =>
+            d.id === n.processId &&
+            d.selected.some(
+              (w) =>
+                w.index === match.matcherIndex &&
+                w.pattern === match.pattern &&
+                w.mode === match.mode &&
+                (w.stream === "both" || w.stream === match.stream),
+            ),
+        )
       )
-    )
-      this.consume();
+        this.consume(wait);
+    }
   }
   private unchanged(wait: Wait) {
     try {
@@ -147,11 +176,12 @@ export class MonitorHold {
     }
   }
   checkWatches() {
-    if (this.current && !this.unchanged(this.current)) this.consume();
+    for (const wait of [this.current, this.pending]) {
+      if (wait && !this.unchanged(wait)) this.consume(wait);
+    }
   }
-  private consume() {
-    const wait = this.current;
-    if (!wait || wait.release) return;
+  private consume(wait: Wait) {
+    if (wait.release) return;
     // Let the producer finish its native notification first, independent of bus
     // listener order. Goal-X alone schedules on release if no run is active.
     wait.release = setImmediate(() => {
@@ -174,8 +204,12 @@ export class MonitorHold {
   }
   cancel() {
     const wait = this.current;
-    if (!wait) return false;
+    const pending = this.pending;
+    this.pending = undefined;
     this.current = undefined;
+    if (pending?.release) clearImmediate(pending.release);
+    pending?.controller.abort();
+    if (!wait) return !!pending;
     if (wait.release) clearImmediate(wait.release);
     wait.controller.abort();
     if (wait.goal) this.publish(0);

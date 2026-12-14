@@ -314,6 +314,79 @@ test("monitor waits survive unrelated activity and rearm across six real schedul
   assert.equal(h.counts.filter((n) => n === 0).length, 6);
 });
 
+test("a peer wake can repeat or replace a wait without opening a scheduling gap", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  h.scheduler.begin(h.ctx);
+  h.scheduler.message(h.ctx, { role: "custom", customType: "peer-message" });
+  await h.hold.arm([{ id: "space" }, { id: "events", watch: 0 }]);
+  assert.deepEqual(h.counts, [1, 1]);
+  await assert.rejects(h.hold.arm([{ id: "missing" }]), /running processes/);
+  assert.equal(h.hold.status().targets.length, 2);
+  await h.hold.arm([{ id: "health" }]);
+  assert.deepEqual(h.hold.status().targets, [{ id: "health" }]);
+  h.fire("space");
+  await nextEvent();
+  assert.deepEqual(h.counts, [1, 1]);
+  h.fire("health");
+  await nextEvent();
+  assert.deepEqual(h.counts, [1, 1, 0]);
+  assert.equal(h.hold.status().state, "idle");
+});
+
+test("replacement respects racing events, cancellation and goal changes", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  const replace = () => h.hold.arm([{ id: "health" }]);
+  const pending = replace();
+  h.fire("health");
+  await assert.rejects(pending, /changed/);
+  assert.equal(h.hold.status().targets.length, 2);
+  const oldEvent = replace();
+  h.fire("space");
+  await assert.rejects(oldEvent, /changed/);
+  await nextEvent();
+  assert.equal(h.hold.status().state, "idle");
+  await h.arm();
+  const cancelled = replace();
+  assert.equal(h.hold.cancel(), true);
+  await assert.rejects(cancelled);
+  assert.equal(h.hold.cancel(), false);
+  await h.arm();
+  h.core.state.goal.id = "different";
+  await assert.rejects(replace(), /goal changed/i);
+  assert.equal(h.hold.status().state, "idle");
+});
+
+test("strict mode and lost session ownership invalidate an existing hold on re-arm", async (t) => {
+  for (const option of ["strict", "otherSession"]) {
+    const h = monitors(t);
+    await h.arm();
+    h.options[option] = true;
+    await assert.rejects(h.hold.arm([{ id: "health" }]), /strict|focused/);
+    assert.equal(h.hold.status().state, "idle");
+    assert.deepEqual(h.counts, [1, 1, 0]);
+  }
+});
+
+test("an aborted replacement or a candidate exit cannot erase the previous wait", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  const controller = new AbortController();
+  const pending = h.hold.arm([{ id: "health" }], controller.signal);
+  controller.abort();
+  await assert.rejects(pending);
+  const retry = h.hold.arm([{ id: "health" }]);
+  h.bus.emit("processes:ended", { id: "health" });
+  await assert.rejects(retry, /changed/);
+  await nextEvent();
+  assert.deepEqual(h.hold.status().targets, [{ id: "events", watch: 0 }, { id: "space" }]);
+  assert.deepEqual(h.counts, [1, 1]);
+  h.fire("events");
+  await nextEvent();
+  assert.deepEqual(h.counts, [1, 1, 0]);
+});
+
 test("duplicate exit releases only the monitor; fleet draining allows one continuation", async (t) => {
   const h = monitors(t);
   h.add("child");
@@ -349,6 +422,8 @@ test("replaying a monitor hold cannot reset Goal-X’s 60-minute fallback", asyn
   const clock = t.mock.method(Date, "now", () => start);
   await h.arm();
   clock.mock.mockImplementation(() => start + 59 * 60_000);
+  await h.hold.arm([{ id: "events", watch: 0 }, { id: "space" }]);
+  await h.hold.arm([{ id: "health" }]);
   await h.hold.beforeSettle();
   h.scheduler.schedule(h.ctx);
   assert.equal(h.sent.length, 0);

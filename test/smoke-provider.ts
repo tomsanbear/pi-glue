@@ -50,7 +50,34 @@ export default function smoke(pi: ExtensionAPI) {
   // Only the scripted provider knows the next response. The observation hook
   // reads the public boundary, tool actions and live wake metadata, not that script.
   const scenario = process.env.GLUE_PREFIX_PROBE;
-  if (scenario) {
+  if (scenario === "peer") {
+    const manage = (action: string) => fauxAssistantMessage(fauxToolCall("glue_wait", { action }));
+    faux.setResponses([
+      start,
+      wait(0),
+      manage("status"),
+      wait(0),
+      () =>
+        fauxAssistantMessage(
+          fauxToolCall("glue_wait", { action: "arm", targets: [{ id, watch: 2 }] }),
+        ),
+      manage("status"),
+      manage("cancel"),
+      manage("status"),
+      wait(0),
+    ]);
+    pi.registerCommand("smoke-peer", {
+      description: "Wake the fixture without a user message or selected event",
+      handler: async () => {
+        setImmediate(() =>
+          pi.sendMessage(
+            { customType: "peer-message", content: "Update", display: false },
+            { triggerTurn: true },
+          ),
+        );
+      },
+    });
+  } else if (scenario) {
     const idle = () => fauxAssistantMessage("Monitoring the next event.");
     const work = fauxAssistantMessage(
       fauxToolCall("write", { path: "independent.txt", content: "verified" }),

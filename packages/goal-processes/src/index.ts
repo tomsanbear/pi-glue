@@ -54,24 +54,48 @@ export default function goalProcesses(pi: ExtensionAPI) {
       exposure: "model-only",
       executionMode: "sequential",
       description:
-        "End this run and hold automatic Goal-X continuations until any selected monitor matches or exits. No polling. One-shot; processes keep running.",
+        "Arm or replace a one-shot Goal-X wait (ends this run), inspect status or cancel the hold (continue this run). Processes keep running.",
       promptSnippet: "Hold an active goal for the next selected pi-processes event.",
       promptGuidelines: [
-        "When an active goal has no actionable work until a monitor event, call glue_wait alone as the final action, using IDs from process and optional zero-based watch indices. Re-arm after handling an event if still needed. Never arm for passive monitoring or a strict Goal-X contract.",
+        'When an active goal needs a monitor event and no other work remains, call glue_wait with targets alone as the final action. Use process IDs and optional zero-based watch indices. A selected match or exit consumes the wait; unrelated notifications can leave it armed. Repeat the same targets safely or supply the full replacement set without cancelling first. Use glue_wait with action "status" to inspect or "cancel" to release without stopping processes. Never arm for passive monitoring or a strict Goal-X contract.',
       ],
       parameters: Type.Object({
-        targets: Type.Array(
-          Type.Object({
-            id: Type.String({ minLength: 1 }),
-            watch: Type.Optional(Type.Integer({ minimum: 0, maximum: 19 })),
+        action: Type.Optional(
+          Type.String({
+            enum: ["arm", "status", "cancel"],
+            description: "Defaults to arm. Only arm takes targets.",
           }),
-          { minItems: 1, maxItems: 20 },
+        ),
+        targets: Type.Optional(
+          Type.Array(
+            Type.Object({
+              id: Type.String({ minLength: 1 }),
+              watch: Type.Optional(Type.Integer({ minimum: 0, maximum: 19 })),
+            }),
+            { minItems: 1, maxItems: 20 },
+          ),
         ),
       }),
       async execute(_, params, signal, _update, toolCtx) {
         if (toolCtx.sessionManager.getSessionId() !== session || unavailable())
           throw new Error("Monitor coordination unavailable.");
         hold ??= new MonitorHold(pi.events, session);
+        const action = params.action ?? "arm";
+        if (action === "status" || action === "cancel") {
+          if (params.targets) throw new Error(`Omit targets for ${action}.`);
+          const cancelled = action === "cancel" && hold.cancel();
+          const details = hold.status();
+          return {
+            content: [
+              {
+                type: "text",
+                text: `${cancelled ? "Monitor hold released. Processes are unchanged. " : ""}${JSON.stringify(details)}`,
+              },
+            ],
+            details,
+          };
+        }
+        if (action !== "arm" || !params.targets) throw new Error("Arming requires targets.");
         await hold.arm(params.targets, signal);
         return {
           content: [
@@ -80,7 +104,7 @@ export default function goalProcesses(pi: ExtensionAPI) {
               text: "Waiting for the next selected match or exit. /glue-cancel releases this hold without stopping monitors.",
             },
           ],
-          details: { targets: params.targets },
+          details: hold.status(),
           terminate: true,
         };
       },

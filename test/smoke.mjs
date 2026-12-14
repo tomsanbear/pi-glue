@@ -475,6 +475,40 @@ test("wait intent: identical public activity through three idle checkpoints prec
   assert.deepEqual(traces[0], traces[2]);
 });
 
+test("peer turns can inspect, repeat, replace and cancel a live monitor wait", async (t) => {
+  const s = await sandbox(t, [discovery, proc], [goals, processes], [], false, "peer");
+  await monitorStream(t, s.root);
+  const result = async () =>
+    (await s.until((e) => e.type === "tool_execution_end" && e.toolName === "glue_wait")).result;
+  const armed = async (watch) => {
+    const call = await result();
+    assert.equal(call.details.state, "armed");
+    assert.equal(call.details.targets[0].watch, watch);
+    await s.until((e) => e.type === "agent_settled");
+    assert.match(await s.command("glue"), /waiting for any of 1 targets/);
+  };
+  await s.command("goal-direct Wait for synthetic monitor events only.");
+  await armed(0);
+  await s.command("smoke-peer");
+  const status = await result();
+  assert.equal(status.details.state, "armed");
+  assert.match(status.content[0].text, /"watch":0/);
+  await armed(0);
+  await s.command("smoke-peer");
+  await armed(2);
+  await s.command("smoke-peer");
+  assert.equal((await result()).details.targets[0].watch, 2);
+  assert.match((await result()).content[0].text, /Monitor hold released/);
+  assert.equal((await result()).details.state, "idle");
+  await armed(0);
+  assert.equal(
+    await s.command("smoke-state"),
+    "fixture 9 true pi-goal-event,peer-message,peer-message,peer-message",
+  );
+  await s.command("goal-pause");
+  await s.command("glue-cancel");
+});
+
 test("combined archives: actual Pi, Goal-X, Subagents, process and scripted monitor rearming", async (t) => {
   const s = await sandbox(t, [discovery, sub, proc], [goals, agents, processes]);
   assert.match(await s.command("glue-subagents"), /active: RPC v1/);

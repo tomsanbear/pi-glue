@@ -44,6 +44,10 @@ The agent starts monitors with `process`, then uses `glue_wait` as its **only fi
 
 This waits for watch 0 on the first process **or** any eligible watch on the second. A selected process exiting also releases the hold. Use 1–20 targets; `watch` is a zero-based index into the configured `logMatches`. `turn` and `context` watches qualify; ignored and spent one-shot watches do not. The monitor stays running after a match. Each wait consumes one event; a repeating watch can be selected again subject to the producer's cooldown. A changed or missing selected watch releases the hold rather than silently switching its meaning.
 
+A peer message or unrelated notification can wake the agent without consuming the wait. If the goal still needs an event, repeat the same `targets` or supply the complete new set. Glue validates the replacement before switching, without briefly releasing the goal. An invalid target does not discard a valid wait. A selected event during registration still takes priority.
+
+The agent can call `glue_wait` with `{"action":"status"}` to inspect the hold or `{"action":"cancel"}` to release it. Neither operation ends the turn or stops a monitor. Omit `targets` for both.
+
 `/glue-cancel` releases only the monitor hold. If you want the goal to stay paused, use `/goal-pause` **first**. Incoming user messages, aborted turns, tree changes and session shutdown clear the wait. A passive monitor never holds a goal. See [timing and limitations](COMPATIBILITY.md#timing-and-limits) for native notifications and goal focus changes.
 
 ## Development
