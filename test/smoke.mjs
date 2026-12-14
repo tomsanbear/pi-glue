@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   watch,
   writeFileSync,
@@ -36,7 +39,7 @@ async function monitorReady(root) {
 }
 
 async function sandbox(t, folders, upstream, args = [], childFixture = false) {
-  const root = mkdtempSync(join(tmpdir(), "glue-smoke-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "glue-smoke-")));
   const home = join(root, "agent");
   mkdirSync(home);
   mkdirSync(join(root, "markers"));
@@ -83,6 +86,12 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
       compaction: { enabled: false },
     }),
   );
+  return startPi(root, env, folders, args, childFixture, (stop) => {
+    shutdown = stop;
+  });
+}
+
+async function startPi(root, env, folders, args, childFixture, onShutdown) {
   const child = spawn(
     process.execPath,
     [
@@ -114,7 +123,7 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const history = [];
   const close = once(child, "close");
-  shutdown = async () => {
+  const shutdown = async () => {
     child.stdin.end();
     const timer = setTimeout(() => child.kill("SIGTERM"), 3000);
     try {
@@ -122,11 +131,12 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
     } finally {
       clearTimeout(timer);
     }
-    if (!t.passed) t.diagnostic(`${errors.slice(-1600)}\n${history.slice(-20).join("\n")}`);
+    if (errors) console.error(errors.slice(-1600));
     const [code, signal] = await close;
     assert.equal(signal, null);
     assert.equal(code, 0, errors.slice(-1600));
   };
+  onShutdown(shutdown);
   let number = 0;
   function send(type, body = {}) {
     const id = String(++number);
@@ -138,7 +148,10 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
     try {
       while (true) {
         const { done, value } = await lines.next();
-        assert.ok(!done, `RPC closed or timed out: ${errors.slice(-1000)}`);
+        assert.ok(
+          !done,
+          `RPC closed or timed out: ${errors.slice(-1000)} ${history.slice(-12).join("\n")}`,
+        );
         const event = JSON.parse(value);
         history.push(
           `${event.type} ${event.command ?? event.method ?? ""} ${event.toolName ?? ""} ${typeof event.message === "string" ? event.message.slice(0, 520) : (event.message?.customType ?? "")}`,
@@ -155,11 +168,17 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
       clearTimeout(timer);
     }
   }
-  async function command(name) {
+  async function command(name, dialog) {
     const id = send("prompt", { message: `/${name}` });
     const notes = [];
     await until((e) => {
       if (e.type === "extension_ui_request" && e.method === "notify") notes.push(e.message);
+      if (e.type === "extension_ui_request" && ["select", "input", "confirm"].includes(e.method)) {
+        assert.ok(dialog, `Unexpected dialog: ${e.method} ${e.title}`);
+        child.stdin.write(
+          `${JSON.stringify({ type: "extension_ui_response", id: e.id, ...dialog(e) })}\n`,
+        );
+      }
       return e.type === "response" && e.id === id;
     });
     return notes.join("\n");
@@ -177,14 +196,156 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false) {
       folders.includes(folder) && (!childFixture || folder === discovery),
       cmd,
     );
-  return { command, root, until };
+  return {
+    command,
+    root,
+    until,
+    async restart(expected) {
+      await shutdown();
+      return startPi(root, env, expected, args, childFixture, onShutdown);
+    },
+  };
 }
 
 test("child-marked session: loading process and Glue cannot expand an explicit tool allowlist", async (t) => {
   const s = await sandbox(t, [discovery, sub, proc], [processes], ["--tools", "read,bash"], true);
   assert.equal(await s.command("smoke-tools"), "bash,read");
   assert.match(await s.command("glue"), /goal-processes: inactive: child session/);
+  assert.match(await s.command("glue install"), /requires an interactive parent/);
   assert.equal(await s.command("smoke-tools"), "bash,read");
+});
+
+const label = (id) => `@tomsanbear/pi-glue-${id}@0.1.0`;
+const destination = (s, id) => join(s.root, "agent", `pi-glue-${id}-0.1.0`);
+const settings = (s) => join(s.root, "agent", "settings.json");
+const artifacts = realpathSync("artifacts");
+const snapshot = (s) => ({
+  settings: readFileSync(settings(s), "utf8"),
+  files: readdirSync(join(s.root, "agent")).sort(),
+});
+function dialog(ids, confirm, root = artifacts) {
+  return (e) => {
+    if (e.method === "select") {
+      const choice = ids.length === 2 ? "Both listed bridges" : label(ids[0]);
+      assert.ok(e.options.includes(choice));
+      return { value: choice };
+    }
+    if (e.method === "input") return { value: root };
+    return confirm(e.message);
+  };
+}
+
+test("guided installation: selection, cancellation, approval, repeat, and activation on restart", async (t) => {
+  const s = await sandbox(t, [discovery], [goals, agents, processes]);
+  const before = snapshot(s);
+  const previous = json(settings(s));
+  await s.command("glue install", (e) => {
+    assert.equal(e.method, "select");
+    return { cancelled: true };
+  });
+  assert.deepEqual(snapshot(s), before);
+  const decline = await s.command(
+    "glue install",
+    dialog([proc], (preview) => {
+      assert.deepEqual(snapshot(s), before);
+      for (const expected of [
+        label(proc),
+        join(artifacts, proc),
+        destination(s, proc),
+        settings(s),
+        "all projects",
+        "No network",
+      ])
+        assert.ok(preview.includes(expected), preview);
+      assert.ok(!preview.includes(label(sub)));
+      return { confirmed: false };
+    }),
+  );
+  assert.match(decline, /Cancelled/);
+  assert.deepEqual(snapshot(s), before);
+  const ok = await s.command(
+    "glue install",
+    dialog([proc], () => ({ confirmed: true })),
+  );
+  assert.match(ok, /Installed goal-processes/);
+  const dir = destination(s, proc);
+  assert.deepEqual(json(settings(s)), { ...previous, packages: [...previous.packages, dir] });
+  assert.deepEqual(readdirSync(dir).sort(), ["LICENSE", "README.md", "dist", "package.json"]);
+  assert.deepEqual(
+    readFileSync(join(dir, "dist/index.js")),
+    readFileSync(join(artifacts, proc, "dist/index.js")),
+  );
+  assert.equal(existsSync(destination(s, sub)), false);
+  const after = snapshot(s);
+  await s.command("glue install", (e) => {
+    assert.deepEqual(e.options, [label(sub)]);
+    return { cancelled: true };
+  });
+  assert.deepEqual(snapshot(s), after);
+  assert.match(await s.command("smoke-state"), /fixture 0 false/);
+  const next = await s.restart([discovery, proc]);
+  assert.match(await next.command("glue"), /goal-processes: active: no monitor hold/);
+  assert.match(await next.command("smoke-state"), /fixture 0 true/);
+});
+
+test("guided installation: changed inputs or a second-copy failure never commit a partial selection", async (t) => {
+  const s = await sandbox(t, [discovery], [goals, agents, processes]);
+  const root = join(s.root, "local release");
+  mkdirSync(root);
+  for (const id of [sub, proc]) cpSync(join(artifacts, id), join(root, id), { recursive: true });
+  const before = snapshot(s);
+  const result = await s.command(
+    "glue install",
+    dialog(
+      [sub, proc],
+      (preview) => {
+        for (const id of [sub, proc])
+          assert.ok(preview.includes(label(id)) && preview.includes(destination(s, id)));
+        writeFileSync(join(root, proc, "dist/index.js"), "modified after preview");
+        return { confirmed: true };
+      },
+      root,
+    ),
+  );
+  assert.match(result, /differs from this discovery build/);
+  assert.deepEqual(snapshot(s), before);
+  const raced = await s.command(
+    "glue install",
+    dialog([sub], () => {
+      writeFileSync(settings(s), JSON.stringify({ ...json(settings(s)), otherChange: 42 }));
+      return { confirmed: true };
+    }),
+  );
+  assert.match(raced, /Settings changed/);
+  assert.equal(json(settings(s)).otherChange, 42);
+  assert.equal(existsSync(destination(s, sub)), false);
+  const saved = json(settings(s));
+  const conflict = await s.command(
+    "glue install",
+    dialog([sub, proc], () => {
+      mkdirSync(destination(s, proc));
+      writeFileSync(join(destination(s, proc), "owned"), "leave intact");
+      return { confirmed: true };
+    }),
+  );
+  assert.match(conflict, /could not finish/);
+  assert.deepEqual(json(settings(s)), saved);
+  assert.equal(existsSync(destination(s, sub)), false);
+  assert.equal(readFileSync(join(destination(s, proc), "owned"), "utf8"), "leave intact");
+  rmSync(destination(s, proc), { recursive: true });
+  const ok = await s.command(
+    "glue install",
+    dialog([sub, proc], () => ({ confirmed: true })),
+  );
+  assert.match(ok, /Installed goal-subagents, goal-processes/);
+  assert.deepEqual(json(settings(s)), {
+    ...saved,
+    packages: [...saved.packages, destination(s, sub), destination(s, proc)],
+  });
+  assert.match(await s.command("glue install"), /No additional eligible/);
+  const next = await s.restart([discovery, sub, proc]);
+  assert.match(await next.command("glue-subagents"), /active: RPC v1/);
+  assert.match(await next.command("glue"), /goal-processes: active/);
 });
 
 test("offline discovery archive alone: both integrations missing", async (t) => {
@@ -192,6 +353,7 @@ test("offline discovery archive alone: both integrations missing", async (t) => 
   const report = await s.command("glue");
   assert.match(report, /goal-subagents: inactive: missing loaded package/);
   assert.match(report, /goal-processes: inactive: missing loaded package/);
+  assert.match(await s.command("glue install"), /No additional eligible/);
   assert.match(await s.command("smoke-state"), /fixture 0 false/);
 });
 test("standalone fleet archive: real Subagents RPC without discovery or Processes", async (t) => {

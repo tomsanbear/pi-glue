@@ -1,7 +1,7 @@
 {
   "name": "pi-glue",
-  "version": "0.1.0",
-  "description": "Local /glue diagnostics for Pi extension compatibility",
+  "version": "0.2.0",
+  "description": "Local /glue diagnostics and approved offline bridge installation",
   "license": "MIT",
   "type": "module",
   "keywords": [

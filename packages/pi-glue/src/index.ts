@@ -8,13 +8,15 @@ import {
   partners,
 } from "../../../shared/catalog.ts";
 import { status } from "../../../shared/status.ts";
+import { guide } from "./install.ts";
 
 export default function discovery(pi: ExtensionAPI) {
   pi.registerCommand("glue", {
-    description: "Show local Goal-X integration requirements, conflicts and live status",
-    handler: async (_, ctx) => {
+    description: "Check Goal-X integrations or use /glue install for approved local installation",
+    handler: async (args, ctx) => {
+      if (args.trim() === "install") return guide(pi, ctx);
       const found = inventory(pi);
-      const lines = [`Pi Glue · Pi ${VERSION}`];
+      const lines = [`Pi Glue · Pi ${VERSION}`, "Use /glue install to review local packages."];
       for (const name of [goal, ...Object.values(partners)]) {
         lines.push(`${name}: ${found.get(name) ?? "not detected"}`);
       }

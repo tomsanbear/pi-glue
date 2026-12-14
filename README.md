@@ -1,6 +1,6 @@
 # pi-glue
 
-Local Pi extensions for coordinating Goal-X with background work. **0.1.0 is a local release.** Nothing in this repo has to be installed globally to build or test it.
+Local Pi extensions for coordinating Goal-X with background work. **Local builds: discovery 0.2.0 and bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
 
 | Install the directory under `artifacts/` | When you need it |
 | --- | --- |
@@ -8,13 +8,21 @@ Local Pi extensions for coordinating Goal-X with background work. **0.1.0 is a l
 | `goal-subagents` | Hold automatic goal continuations while the current parent has active fleet entries. |
 | `goal-processes` | Let the agent explicitly wait for the next monitor event instead of spending idle goal turns. |
 
-Each archive includes one bundled extension, its manifest, README and MIT license. The bridges operate independently. No installer, runtime downloads or additional upstream packages are included. See [compatibility](COMPATIBILITY.md) before enabling a bridge.
+Each archive includes one bundled extension, its manifest, README and MIT license. The bridges operate independently. Discovery offers optional, offline installation. No package includes upstream plugins or downloads code. See [compatibility](COMPATIBILITY.md) before enabling a bridge.
 
 ## Local installation
 
 Use a package directory, **not the repository root or an individual JS file**. To try one without saving settings, run `pi -e /absolute/path/to/artifacts/goal-processes`. To persist just that bridge, use `pi install /absolute/path/to/artifacts/goal-processes` and open a fresh session. Substitute another row's directory to install it too. Pi references the directory in place: keep it available, and use `pi remove` with the same path to unregister it. Rebuilding replaces the development artifacts.
 
 For a stable local installation, verify the archives with `shasum -a 256 -c SHA256SUMS` inside `artifacts/`. Extract each chosen `.tgz` into a **different** empty directory and install the resulting `package/` directory by absolute path. Pi supplies the host peers. The upstream plugins must already be installed and loaded separately.
+
+### Guided local installation
+
+With discovery loaded, `/glue` is still read-only. Use `/glue install` in a parent session to add eligible bridges. Choose one or both, enter the absolute path to the `artifacts/` directory containing the corresponding `goal-processes/` or `goal-subagents/` folders, then review the version, source, destination and user settings path. Extracted archives work too: put each archive’s `package/` contents in the corresponding folder. Only use discovery builds you trust.
+
+Nothing is written before confirmation. Glue checks the four files against digests embedded in the discovery build, copies the chosen files under Pi's agent directory, and appends their absolute paths to user `settings.json` for all projects. No npm requests, upstream installs, changes to tool selection, migrations or automatic reloads. Restart Pi and use `/glue` to check live status. Configured packages aren't offered again. An explicit allowlist must permit `glue_wait` for the monitor integration to work.
+
+Cancellation leaves settings unchanged. A changed selection, failed verification or copy error stops the batch; Glue removes copies made by that attempt. It never replaces an existing destination. If a crash leaves an unreferenced directory, inspect it before retrying. To uninstall, unregister the exact path shown at confirmation with `pi remove`, then remove that local copy if no longer needed. Use manual installation for legacy bridge migration or alternative versions.
 
 ### Migrating the original bridge
 

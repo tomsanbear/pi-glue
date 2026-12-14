@@ -1,4 +1,4 @@
-# Compatibility and limits · 0.1.0
+# Compatibility and limits · discovery 0.2.0, bridges 0.1.0
 
 ## Verified versus eligible
 
@@ -26,4 +26,4 @@ The monitor bridge checks the [Processes list protocol](https://github.com/aliou
 
 ## Retirement
 
-Revalidate the negative control and protocol checks before widening a version gate. If a future release natively coordinates the same work, leave that combination outside the gate or add a verified native-capability exclusion. No native replacement is assumed for today's admitted combinations. Remove redundant packages explicitly; Glue never changes installations.
+Revalidate the negative control and protocol checks before widening a version gate. If a future release natively coordinates the same work, leave that combination outside the gate or add a verified native-capability exclusion. No native replacement is assumed for today's admitted combinations. Remove redundant packages explicitly. Only `/glue install` after approval adds local bridges. It never removes, upgrades or replaces an existing package.

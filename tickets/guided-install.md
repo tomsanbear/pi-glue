@@ -1,11 +1,11 @@
 ---
 id: guided-install
 title: Offer reviewed selective installation from discovery
-status: todo
+status: done
 priority: p2
 dependencies: [release]
 related: []
-scopes: [discovery]
+scopes: [discovery, docs, workspace, release, core]
 shared_scopes: [project/tickets]
 paths: []
 tags: [backlog]
