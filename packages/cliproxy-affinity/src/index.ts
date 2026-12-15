@@ -1,11 +1,56 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type ExtensionAPI, getAgentDir, VERSION } from "@earendil-works/pi-coding-agent";
+import {
+  DefaultPackageManager,
+  type ExtensionAPI,
+  type ExtensionContext,
+  getAgentDir,
+  SettingsManager,
+  VERSION,
+} from "@earendil-works/pi-coding-agent";
 import { affinity, affinityConfig } from "../../../shared/affinity.ts";
-import { inventory } from "../../../shared/catalog.ts";
+import { inChild, inventory } from "../../../shared/catalog.ts";
 import { claim } from "../../../shared/status.ts";
 import { matches, readParent, route, validId } from "./routing.ts";
+
+// Foreground children load the bridge by path without the parent plugin. Resolve the
+// installed package anew for each launch: a persisted child default survives upgrades.
+function configuredSubagents(ctx: ExtensionContext): string {
+  const agentDir = getAgentDir();
+  const cwd = ctx.cwd;
+  try {
+    const settingsManager = SettingsManager.create(cwd, agentDir, {
+      projectTrusted: ctx.isProjectTrusted(),
+    });
+    if (settingsManager.drainErrors().length) return "unknown";
+    const packages = new DefaultPackageManager({ agentDir, cwd, settingsManager });
+    let version: string | undefined;
+    for (const { installedPath, source } of packages.listConfiguredPackages()) {
+      if (source.startsWith("npm:") && !/^npm:pi-subagents(?:@|$)/.test(source)) continue;
+      if (!installedPath) return "unknown";
+      const manifest = JSON.parse(readFileSync(join(installedPath, "package.json"), "utf8"));
+      if (manifest.name !== "pi-subagents") {
+        if (source.startsWith("npm:")) return "unknown";
+        continue;
+      }
+      if (version !== undefined || typeof manifest.version !== "string") return "ambiguous";
+      version = manifest.version;
+    }
+    return version ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+function hasChildDefault(settings: unknown) {
+  if (!settings || typeof settings !== "object" || !("subagents" in settings)) return false;
+  const config = settings.subagents;
+  if (!config || typeof config !== "object" || !("defaultSubagentOnlyExtensions" in config))
+    return false;
+  const paths = config.defaultSubagentOnlyExtensions;
+  return Array.isArray(paths) && paths.includes(fileURLToPath(import.meta.url));
+}
 
 export default function cliproxyAffinity(pi: ExtensionAPI) {
   let release: (() => void) | undefined;
@@ -23,6 +68,10 @@ export default function cliproxyAffinity(pi: ExtensionAPI) {
     } catch {
       return;
     }
+    const childDefault = hasChildDefault(pi.getSettings());
+    if (!found.has("pi-subagents") && (childDefault || hasChildDefault(settings) || inChild())) {
+      found.set("pi-subagents", configuredSubagents(ctx));
+    }
     const { endpoints, reason } = affinityConfig(settings, found, VERSION);
     if (!endpoints || !validId(id)) {
       describe = () => `inactive: ${reason ?? "unsupported session ID"}`;
@@ -30,12 +79,9 @@ export default function cliproxyAffinity(pi: ExtensionAPI) {
     }
     const file = ctx.sessionManager.getHeader()?.parentSession;
     const parent = readParent(file);
-    const defaults = (
-      pi.getSettings() as { subagents?: { defaultSubagentOnlyExtensions?: unknown } }
-    ).subagents?.defaultSubagentOnlyExtensions;
     const children = !found.has("pi-subagents")
       ? ""
-      : Array.isArray(defaults) && defaults.includes(fileURLToPath(import.meta.url))
+      : childDefault
         ? "; child default set (overrides apply)"
         : "; foreground child default not set";
     const lineage = !file

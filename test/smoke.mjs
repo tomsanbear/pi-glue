@@ -232,8 +232,9 @@ test("child-marked session: loading process and Glue cannot expand an explicit t
   assert.equal(await s.command("smoke-tools"), "bash,read");
 });
 
-const label = (id) => `@pi-glue/${id}@0.1.0`;
-const destination = (s, id) => join(s.root, "agent", `pi-glue-${id}-0.1.0`);
+const version = (id) => json(`packages/${id}/package.json`).version;
+const label = (id) => `@pi-glue/${id}@${version(id)}`;
+const destination = (s, id) => join(s.root, "agent", `pi-glue-${id}-${version(id)}`);
 const settings = (s) => join(s.root, "agent", "settings.json");
 const artifacts = realpathSync("artifacts");
 const snapshot = (s) => ({

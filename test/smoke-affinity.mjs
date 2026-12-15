@@ -40,7 +40,6 @@ test("packed affinity: native Pi sessions, child loading, summaries and isolatio
   const settings = {
     packages: [pkg],
     cliproxyAffinity: { endpoints: [local] },
-    subagents: { defaultSubagentOnlyExtensions: [entry] },
     retry: { enabled: false },
     compaction: { enabled: false, keepRecentTokens: 0 },
     cacheWarming: "off",
@@ -146,6 +145,11 @@ test("packed affinity: native Pi sessions, child loading, summaries and isolatio
     await loader.reload();
     const loaded = loader.getExtensions();
     assert.deepEqual(loaded.errors, []);
+    if (mode === "foreground")
+      assert.deepEqual(
+        loaded.extensions.map((e) => e.resolvedPath),
+        [entry],
+      );
     const { session } = await pi.createAgentSession({
       cwd: root,
       agentDir: home,
@@ -198,11 +202,37 @@ test("packed affinity: native Pi sessions, child loading, summaries and isolatio
   assert.equal(resumed.getSessionId(), parentId);
   await check(resumed, {});
   await check(pi.SessionManager.forkFrom(file, root, home), { linked: true });
-  await check(child(), { mode: "foreground", linked: true, summaries: true });
-  await check(child(), { mode: "background", provider: "xai", linked: true, summaries: true });
+  // The parent package is invisible to a foreground loader but still owns its child default.
+  const plugin = join(root, "agent-plugin");
+  mkdirSync(plugin);
+  const manifest = join(plugin, "package.json");
+  const installPlugin = (version) =>
+    save(manifest, {
+      name: "pi-subagents",
+      version,
+      pi: { extensions: ["index.js"] },
+    });
+  installPlugin("0.90.0");
+  writeFileSync(
+    join(plugin, "index.js"),
+    'export default pi => pi.registerCommand("fixture", { handler() {} });',
+  );
+  const withPlugin = {
+    ...settings,
+    packages: [pkg, plugin],
+    subagents: { defaultSubagentOnlyExtensions: [entry] },
+  };
+  await check(child(), { config: withPlugin, mode: "foreground", linked: true, summaries: true });
+  await check(child(), {
+    config: withPlugin,
+    mode: "background",
+    provider: "xai",
+    linked: true,
+    summaries: true,
+  });
   await check(child(), { linked: true, duplicateCopy: true });
   await check(child(join(root, "gone.jsonl")), { summaries: true });
-  await check(child(), { mode: "restricted", active: false, summaries: true });
+  await check(child(), { config: withPlugin, mode: "restricted", active: false, summaries: true });
   await check(child(), { config: { ...settings, packages: [] }, active: false, summaries: true });
   await check(child(), {
     config: { ...settings, cliproxyAffinity: { endpoints: [local], enabled: false } },
@@ -217,19 +247,16 @@ test("packed affinity: native Pi sessions, child loading, summaries and isolatio
   });
   await check(child(), { baseUrl: `${local}/other`, active: false, summaries: true });
   await check(child(), { provider: "unrelated", active: false, summaries: true });
-  const unsupported = join(root, "unsupported");
-  mkdirSync(unsupported);
-  save(join(unsupported, "package.json"), {
-    name: "pi-subagents",
-    version: "0.91.0",
-    pi: { extensions: ["index.js"] },
+  installPlugin("0.91.0");
+  await check(pi.SessionManager.inMemory(root), {
+    config: withPlugin,
+    active: false,
+    summaries: true,
   });
-  writeFileSync(
-    join(unsupported, "index.js"),
-    'export default pi => pi.registerCommand("fixture", { handler() {} });',
-  );
+  await check(child(), { config: withPlugin, mode: "foreground", active: false, summaries: true });
   await check(child(), {
-    config: { ...settings, packages: [pkg, unsupported] },
+    config: { ...withPlugin, packages: [pkg] },
+    mode: "foreground",
     active: false,
     summaries: true,
   });

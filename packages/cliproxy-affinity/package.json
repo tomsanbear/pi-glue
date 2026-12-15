@@ -1,6 +1,6 @@
 {
   "name": "@pi-glue/cliproxy-affinity",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forward Pi session and parent identity to explicitly configured local CLIProxyAPI endpoints",
   "license": "MIT",
   "type": "module",

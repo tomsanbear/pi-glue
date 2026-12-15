@@ -1,4 +1,4 @@
-# pi-glue 0.3.0
+# pi-glue 0.3.1
 
 Install this local discovery build with `pi install /absolute/path/to/package` for the extracted archive. Start a fresh Pi 1.10 session. Requires Node 22.19+. No bridge code or upstream plugins are included. `/glue` reports loaded versions, unmet prerequisites, conflicts and bridge status without changing settings.
 

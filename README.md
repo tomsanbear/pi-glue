@@ -1,6 +1,6 @@
 # pi-glue
 
-Local Pi extensions for Goal-X coordination and CLIProxyAPI routing. **Local builds: discovery 0.3.0 and bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
+Local Pi extensions for Goal-X coordination and CLIProxyAPI routing. **Local builds: discovery 0.3.1, affinity 0.1.1 and Goal-X bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
 
 | Package name | Directory under `artifacts/` | When you need it |
 | --- | --- | --- |

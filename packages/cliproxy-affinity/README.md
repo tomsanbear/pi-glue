@@ -1,4 +1,4 @@
-# @pi-glue/cliproxy-affinity 0.1.0
+# @pi-glue/cliproxy-affinity 0.1.1
 
 Keep Pi's session identity on requests to a local CLIProxyAPI server, even when Pi disables prompt caching for summaries. Pi forks and workers retain their own IDs. When a parent session file is available, the proxy can use its ID to find a compatible account. The proxy still decides which account to use. This does not guarantee a cache hit or pin an unavailable credential.
 
@@ -25,6 +25,6 @@ Start a fresh session. With discovery installed, `/glue` shows whether the curre
 
 The bridge adds `session-id` and, for a linked child, `x-codex-parent-thread-id`. It reads up to 16 KiB of the regular parent JSONL file at session start, uses only the session header ID, and ignores missing or invalid parents. IDs must be 1–128 characters in Pi's session ID format (ASCII letters or digits, with internal dots, underscores or hyphens). Explicit conflicting routing headers take precedence. The bridge does not change prompts, tools or `prompt_cache_key`. Other providers and direct endpoints keep Pi's normal behavior.
 
-Agent or project overrides can replace the child default. Extension restrictions, `--no-extensions`, external runners and model calls outside the Pi session hook are not covered. Ephemeral parents without a session file cannot provide a link. Different models, expired bindings and failover can use different accounts.
+Agent or project overrides can replace the child default. Isolated workers without the parent plugin in their loaded inventory check Pi's configured installations at startup. If the bridge is a child default, keep exactly one identifiable, supported Subagents installation. Missing, unreadable, ambiguous or unsupported versions disable routing. Remove a stale child default when uninstalling Subagents. Extension restrictions, `--no-extensions`, external runners and model calls outside the Pi session hook are not covered. Ephemeral parents without a session file cannot provide a link. Different models, expired bindings and failover can use different accounts.
 
 Set `cliproxyAffinity.enabled` to `false` and reload to suspend routing. To uninstall, remove the bridge's child entry before `pi remove /absolute/path/to/package`, then restart before deleting the files. Retire the bridge once the native headers pass the same parent, child, resume and uncached-summary tests without it.

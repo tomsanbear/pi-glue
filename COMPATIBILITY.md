@@ -1,4 +1,4 @@
-# Compatibility and limits · discovery 0.3.0, bridges 0.1.0
+# Compatibility and limits · discovery 0.3.1, affinity 0.1.1, Goal-X bridges 0.1.0
 
 ## Verified versus eligible
 
@@ -18,7 +18,7 @@ The monitor bridge checks the [Processes list protocol](https://github.com/aliou
 
 ## CLIProxyAPI affinity
 
-The independent `@pi-glue/cliproxy-affinity` bridge uses Pi 1.10.0's public `session_start`, session manager and `before_provider_headers` hooks. It requires no other plugin. If pi-subagents is detected, only 0.90.0 qualifies. The guided installer uses the documented `subagents.defaultSubagentOnlyExtensions` setting for foreground and background children, not mandatory extension registration. Agent overrides and extension denials retain precedence. An isolated child may not see the parent plugin in its own inventory.
+The independent `@pi-glue/cliproxy-affinity` bridge uses Pi 1.10.0's public `session_start`, session manager and `before_provider_headers` hooks. It requires no other plugin. If pi-subagents is detected, only 0.90.0 qualifies. The guided installer uses the documented `subagents.defaultSubagentOnlyExtensions` setting for foreground and background children, not mandatory extension registration. Agent overrides and extension denials retain precedence. When the bridge is a child default or the runner marks a child, the absence of Subagents from the loaded inventory triggers a fresh check of Pi's installed packages via `DefaultPackageManager.listConfiguredPackages()`. This check respects project trust. Missing, ambiguous or unsupported Subagents installations disable the bridge rather than letting a stale child default survive an upgrade unchecked. Standalone sessions with no Subagents integration need no plugin.
 
 The negative control is a Responses child with a parent file: ordinary requests have no parent header, and `cacheRetention: "none"` omits both IDs. The bridge adds the child's `session-id` and available `x-codex-parent-thread-id` only on [explicitly matched local models](packages/cliproxy-affinity/README.md). A separate Pi session or model can have a different binding. Account selection, expiry, credential failures and cache contents belong to the gateway and upstream. No live accounts are required for the packed tests. Retire the workaround when native Pi and Subagents pass those controls with the expected routing headers and no bridge.
 
