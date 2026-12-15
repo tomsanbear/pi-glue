@@ -23,7 +23,7 @@ Start a fresh session. With discovery installed, `/glue` shows whether the curre
 
 ## Limits and removal
 
-The bridge adds `session-id` and, for a linked child, `x-codex-parent-thread-id`. It reads up to 16 KiB of the regular parent JSONL file at session start, uses only the session header ID, and ignores missing or invalid parents. IDs must be 1–128 ASCII letters, digits, underscores or hyphens. Explicit conflicting routing headers take precedence. The bridge does not change prompts, tools or `prompt_cache_key`. Other providers and direct endpoints keep Pi's normal behavior.
+The bridge adds `session-id` and, for a linked child, `x-codex-parent-thread-id`. It reads up to 16 KiB of the regular parent JSONL file at session start, uses only the session header ID, and ignores missing or invalid parents. IDs must be 1–128 characters in Pi's session ID format (ASCII letters or digits, with internal dots, underscores or hyphens). Explicit conflicting routing headers take precedence. The bridge does not change prompts, tools or `prompt_cache_key`. Other providers and direct endpoints keep Pi's normal behavior.
 
 Agent or project overrides can replace the child default. Extension restrictions, `--no-extensions`, external runners and model calls outside the Pi session hook are not covered. Ephemeral parents without a session file cannot provide a link. Different models, expired bindings and failover can use different accounts.
 

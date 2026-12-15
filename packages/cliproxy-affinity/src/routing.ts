@@ -3,12 +3,14 @@ import { isAbsolute } from "node:path";
 import type { BeforeProviderHeadersEvent, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export function validId(value: unknown): value is string {
-  return typeof value === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(value);
+  return (
+    typeof value === "string" && /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$/.test(value)
+  );
 }
 
 // Worker filenames need not contain a UUID. Read just the bounded session header once.
 export function readParent(path: string | undefined) {
-  if (!path || !isAbsolute(path) || !path.endsWith(".jsonl")) return;
+  if (typeof path !== "string" || !isAbsolute(path) || !path.endsWith(".jsonl")) return;
   try {
     const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {

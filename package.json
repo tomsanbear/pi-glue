@@ -16,7 +16,7 @@
     "test": "node --experimental-strip-types --test 'test/*.test.ts' 'test/contracts/*.test.mjs'",
     "check": "npm run typecheck && npm run lint && npm test && tkt lint",
     "pack:local": "npm run build && node scripts/pack.mjs",
-    "smoke": "node --test test/smoke.mjs",
+    "smoke": "node --test test/smoke.mjs test/smoke-affinity.mjs",
     "verify": "npm run check && npm run pack:local && npm run smoke"
   },
   "devDependencies": {
