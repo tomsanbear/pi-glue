@@ -1,5 +1,8 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { Link } from "./catalog.ts";
+import type { affinity } from "./affinity.ts";
+import type { Link as GoalLink } from "./catalog.ts";
+
+export type Link = GoalLink | typeof affinity;
 
 type Bus = Pick<ExtensionAPI["events"], "on" | "emit">;
 const channel = (id: Link) => `pi-glue:v1:${id}:status`;
