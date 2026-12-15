@@ -94,6 +94,14 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false, pr
     ["", ...pkgs.map((p) => `node_modules/${p.name}`)].sort(),
   );
   const dirs = pkgs.map((p) => join(root, "node_modules", p.name));
+  for (const [i, pkg] of pkgs.entries()) {
+    if (pkg.name === "@pi-glue/goal-subagents") continue;
+    const manifest = json(join(dirs[i], "package.json"));
+    assert.equal(manifest.repository.url, "git+https://github.com/tomsanbear/pi-glue.git");
+    assert.equal(manifest.repository.directory, `packages/${folders[i]}`);
+    const changelog = readFileSync(join(dirs[i], "CHANGELOG.md"), "utf8");
+    assert.equal(changelog.match(/^## (\S+)/m)?.[1], pkg.version);
+  }
   // Append the real upstream test fixtures only after proving the archives didn't install any.
   writeFileSync(
     join(home, "settings.json"),
@@ -290,7 +298,17 @@ test("guided installation: selection, cancellation, approval, repeat, and activa
   assert.match(ok, /Installed goal-processes/);
   const dir = destination(s, proc);
   assert.deepEqual(json(settings(s)), { ...previous, packages: [...previous.packages, dir] });
-  assert.deepEqual(readdirSync(dir).sort(), ["LICENSE", "README.md", "dist", "package.json"]);
+  assert.deepEqual(readdirSync(dir).sort(), [
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md",
+    "dist",
+    "package.json",
+  ]);
+  assert.deepEqual(
+    readFileSync(join(dir, "CHANGELOG.md")),
+    readFileSync(join(artifacts, proc, "CHANGELOG.md")),
+  );
   assert.deepEqual(
     readFileSync(join(dir, "dist/index.js")),
     readFileSync(join(artifacts, proc, "dist/index.js")),

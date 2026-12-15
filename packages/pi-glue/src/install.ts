@@ -221,7 +221,8 @@ export async function guide(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
       const { dir } = verify(root, id);
       if (existsSync(targets[i]))
         throw new Refused(`Destination already exists for ${id}; no files overwritten.`);
-      return `${GLUE_RELEASES[id].name}@${GLUE_RELEASES[id].version}\nCopy verified package from ${dir}\n+ ${targets[i]}`;
+      const release = GLUE_RELEASES[id];
+      return `${release.name}@${release.version}\nCopy verified package from ${dir}\nFiles: ${Object.keys(release.hashes).join(", ")}\n+ ${targets[i]}`;
     });
     const childEntry =
       selected.includes(affinity) && inventory(pi).has("pi-subagents")
@@ -240,7 +241,6 @@ export async function guide(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
             `Append ${childEntry} to subagents.defaultSubagentOnlyExtensions (agent overrides still apply).`,
           ]
         : []),
-      `Copy package.json, dist/index.js, README.md and LICENSE for each selection.`,
       `Append the + paths to packages in ${path} (all projects; rewrite JSON with private file permissions).`,
       "New copies run with your permissions after restart. No network, tool selection changes or automatic reload.",
     ].join("\n");

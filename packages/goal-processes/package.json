@@ -1,6 +1,12 @@
 {
   "name": "@pi-glue/goal-processes",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomsanbear/pi-glue.git",
+    "directory": "packages/goal-processes"
+  },
+  "bugs": "https://github.com/tomsanbear/pi-glue/issues",
   "description": "Explicit event-driven Goal-X waits for pi-processes monitors",
   "license": "MIT",
   "type": "module",
@@ -10,6 +16,7 @@
   ],
   "files": [
     "dist/index.js",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "pi": {

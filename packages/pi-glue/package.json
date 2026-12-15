@@ -1,6 +1,12 @@
 {
   "name": "pi-glue",
-  "version": "0.3.1",
+  "version": "0.3.2",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomsanbear/pi-glue.git",
+    "directory": "packages/pi-glue"
+  },
+  "bugs": "https://github.com/tomsanbear/pi-glue/issues",
   "description": "Local /glue diagnostics and approved offline bridge installation",
   "license": "MIT",
   "type": "module",
@@ -10,6 +16,7 @@
   ],
   "files": [
     "dist/index.js",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "pi": {

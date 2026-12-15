@@ -1,4 +1,4 @@
-# Goal-X + Processes 0.1.0
+# Goal-X + Processes 0.2.0
 
 Install with `pi install npm:@pi-glue/goal-processes` or `pi install /absolute/path/to/package` for an extracted archive, then start a fresh session. Tested on Pi 1.10.0 with pi-goal-x 0.36.2 and @aliou/pi-processes 0.14.0. Node 22.19+ required. Pi's tool selection must allow `process`, `update_goal` and `glue_wait`. Glue never expands the allowlist. The upstream extensions are not included.
 

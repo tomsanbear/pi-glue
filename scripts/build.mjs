@@ -28,7 +28,7 @@ for (const name of ["goal-subagents", "goal-processes", "cliproxy-affinity", "pi
   if (name !== "pi-glue") {
     const manifest = JSON.parse(readFileSync(`${root}/package.json`, "utf8"));
     const hashes = {};
-    for (const file of ["package.json", "dist/index.js", "README.md", "LICENSE"]) {
+    for (const file of ["package.json", "README.md", ...manifest.files]) {
       hashes[file] = createHash("sha256")
         .update(readFileSync(file === "LICENSE" ? file : `${root}/${file}`))
         .digest("hex");

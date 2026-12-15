@@ -1,6 +1,6 @@
 # pi-glue
 
-Local Pi extensions for Goal-X coordination and CLIProxyAPI routing. **Local builds: discovery 0.3.1, affinity 0.1.1 and Goal-X bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
+Pi extensions for Goal-X coordination and CLIProxyAPI routing. Install only the bridges you need. The optional `pi-glue` package reports their status.
 
 | Package name | Directory under `artifacts/` | When you need it |
 | --- | --- | --- |
@@ -9,9 +9,18 @@ Local Pi extensions for Goal-X coordination and CLIProxyAPI routing. **Local bui
 | `@pi-glue/goal-processes` | `goal-processes` | Let the agent explicitly wait for the next monitor event instead of spending idle goal turns. |
 | `@pi-glue/cliproxy-affinity` | `cliproxy-affinity` | Send session and parent IDs to a configured local CLIProxyAPI server. |
 
-For `@pi-glue/cliproxy-affinity` (`artifacts/cliproxy-affinity`), [configure your local proxy endpoints](packages/cliproxy-affinity/README.md) before installation. The bridge forwards session and parent identity without changing prompt caching or choosing accounts. It is a local build, not an npm release.
+## Install from npm
 
-Each archive includes one bundled extension, its manifest, README and MIT license. The bridges operate independently. Discovery offers optional, offline installation. No package includes upstream plugins or downloads code. See [compatibility](COMPATIBILITY.md) before enabling a bridge.
+```sh
+pi install npm:pi-glue
+pi install npm:@pi-glue/goal-subagents
+pi install npm:@pi-glue/goal-processes
+pi install npm:@pi-glue/cliproxy-affinity
+```
+
+Run the commands for your chosen packages. The Goal-X bridges require their [upstream plugins](COMPATIBILITY.md). For affinity, [configure your trusted local proxy endpoints and child extension path](packages/cliproxy-affinity/README.md). The bridge forwards session and parent identity without changing prompt caching or choosing accounts. Restart Pi and use `/glue` to check activation.
+
+Each archive includes one bundled extension, its manifest, README, MIT license and the package changelog when available. The bridges operate independently. Discovery offers optional, offline installation. No package includes upstream plugins or downloads code. See [compatibility](COMPATIBILITY.md) before enabling a bridge.
 
 ## Local installation
 
@@ -23,7 +32,7 @@ For a stable local installation, verify the archives with `shasum -a 256 -c SHA2
 
 With discovery loaded, `/glue` is still read-only. Use `/glue install` in a parent session to add eligible bridges. Choose one or all eligible bridges, enter the absolute path to the `artifacts/` directory containing their package folders, then review the version, source, destination and user settings path. With Subagents 0.90.0 loaded, installing affinity also appends its entry to `subagents.defaultSubagentOnlyExtensions` in that same confirmed settings change. Remove that entry before uninstalling affinity. Extracted archives work too: put each archive’s `package/` contents in the corresponding folder. Only use discovery builds you trust.
 
-Nothing is written before confirmation. Glue checks the four files against digests embedded in the discovery build, copies the chosen files under Pi's agent directory, and appends their absolute paths to user `settings.json` for all projects. No npm requests, upstream installs, changes to tool selection, migrations or automatic reloads. Restart Pi and use `/glue` to check live status. Configured packages aren't offered again. An explicit allowlist must permit `glue_wait` for the monitor integration to work.
+Nothing is written before confirmation. Glue checks the listed files against digests embedded in the discovery build, copies the chosen files under Pi's agent directory, and appends their absolute paths to user `settings.json` for all projects. No npm requests, upstream installs, changes to tool selection, migrations or automatic reloads. Restart Pi and use `/glue` to check live status. Configured packages aren't offered again. An explicit allowlist must permit `glue_wait` for the monitor integration to work.
 
 Cancellation leaves settings unchanged. A changed selection, failed verification or copy error stops the batch; Glue removes copies made by that attempt. It never replaces an existing destination. If a crash leaves an unreferenced directory, inspect it before retrying. To uninstall, unregister the exact path shown at confirmation with `pi remove`, then remove that local copy if no longer needed. Use manual installation for legacy bridge migration or alternative versions.
 

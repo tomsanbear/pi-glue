@@ -1,4 +1,4 @@
-# Compatibility and limits · discovery 0.3.1, affinity 0.1.1, Goal-X bridges 0.1.0
+# Compatibility and limits · discovery 0.3.2, affinity 0.1.1, Goal-X Processes 0.2.0 and Subagents 0.1.0
 
 ## Verified versus eligible
 

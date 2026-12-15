@@ -21,7 +21,8 @@ for (const folder of ["pi-glue", "goal-subagents", "goal-processes", "cliproxy-a
   const stage = join(dest, folder);
   mkdirSync(join(stage, "dist"), { recursive: true });
   copyFileSync("LICENSE", join(stage, "LICENSE"));
-  for (const file of ["README.md", "package.json", "dist/index.js"])
+  const changelog = folder === "goal-subagents" ? [] : ["CHANGELOG.md"];
+  for (const file of ["README.md", "package.json", "dist/index.js", ...changelog])
     copyFileSync(join(root, file), join(stage, file));
   const [archive] = JSON.parse(
     execFileSync(
@@ -31,6 +32,7 @@ for (const folder of ["pi-glue", "goal-subagents", "goal-processes", "cliproxy-a
     ),
   );
   assert.deepEqual(archive.files.map((f) => f.path).sort(), [
+    ...changelog,
     "LICENSE",
     "README.md",
     "dist/index.js",
