@@ -20,19 +20,14 @@ import {
   getAgentDir,
   VERSION,
 } from "@earendil-works/pi-coding-agent";
-import {
-  inactiveReason,
-  inChild,
-  inventory,
-  type Link,
-  partners,
-} from "../../../shared/catalog.ts";
-import { status } from "../../../shared/status.ts";
+import { affinity, affinityConfig } from "../../../shared/affinity.ts";
+import { inactiveReason, inChild, inventory } from "../../../shared/catalog.ts";
+import { type Link, status } from "../../../shared/status.ts";
 
 // Injected by the local build. Only metadata and hashes, never sibling code.
 type Release = { name: string; version: string; hashes: Record<string, string> };
 declare const GLUE_RELEASES: Record<Link, Release>;
-const links = Object.keys(partners) as Link[];
+const links = Object.keys(GLUE_RELEASES) as Link[];
 class Refused extends Error {}
 function safePath(path: string) {
   if (!isAbsolute(path) || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(path))
@@ -75,18 +70,24 @@ function configured(home: string, sources: string[], name: string) {
   });
 }
 
-function options(pi: ExtensionAPI, ctx: ExtensionCommandContext, home: string, sources: string[]) {
+function options(
+  pi: ExtensionAPI,
+  ctx: ExtensionCommandContext,
+  home: string,
+  input: ReturnType<typeof readSettings>,
+) {
   const found = inventory(pi);
   const session = ctx.sessionManager.getSessionId();
   return links.filter((id) => {
     const { name } = GLUE_RELEASES[id];
     if (
-      inactiveReason(id, found, VERSION, inChild()) ||
       found.has(name) ||
       status(pi.events, id, session) !== undefined ||
-      configured(home, sources, name)
+      configured(home, input.sources, name)
     )
       return false;
+    if (id === affinity) return !!affinityConfig(input.settings, found, VERSION).endpoints;
+    if (inactiveReason(id, found, VERSION, inChild())) return false;
     if (id === "goal-subagents")
       return !pi.getCommands().some((cmd) => /^goal-subagents-bridge(:\d+)?$/.test(cmd.name));
     return (
@@ -111,7 +112,18 @@ function verify(root: string, id: Link) {
   return { dir, files };
 }
 
-// One append to the documented user packages array. Serialize with other Pi
+function childSettings(settings: Record<string, unknown>, entry: string) {
+  const config = settings.subagents ?? {};
+  if (typeof config !== "object" || Array.isArray(config))
+    throw new Refused("Invalid subagents settings; no changes.");
+  const defaults =
+    "defaultSubagentOnlyExtensions" in config ? config.defaultSubagentOnlyExtensions : [];
+  if (!Array.isArray(defaults) || !defaults.every((v) => typeof v === "string" && v.trim()))
+    throw new Refused("Invalid child extension defaults; no changes.");
+  return { ...config, defaultSubagentOnlyExtensions: [...new Set([...defaults, entry])] };
+}
+
+// Commit the approved package and child defaults together. Serialize with other Pi
 // settings writers and refuse contention rather than breaking a lock. Never
 // overwrite a changed preview or replace a symlink. No project writes.
 function commit(
@@ -120,6 +132,7 @@ function commit(
   selected: Link[],
   root: string,
   targets: string[],
+  childEntry: string | undefined,
 ) {
   const settingsFile = join(home, "settings.json");
   const lock = `${settingsFile}.lock`;
@@ -153,6 +166,7 @@ function commit(
       }
     }
     const next = { ...current.settings, packages: [...current.entries, ...targets] };
+    if (childEntry) next.subagents = childSettings(current.settings, childEntry);
     create(temp, `${JSON.stringify(next, null, 2)}\n`);
     if (readSettings(settingsFile).original !== original)
       throw new Refused("Settings changed. Review a fresh preview.");
@@ -178,21 +192,21 @@ export async function guide(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
   try {
     const home = safePath(realpathSync(getAgentDir()));
     const path = join(home, "settings.json");
-    const { original, sources } = readSettings(path);
-    const eligible = options(pi, ctx, home, sources);
+    const initial = readSettings(path);
+    const eligible = options(pi, ctx, home, initial);
     if (!eligible.length)
       return ui.notify(
         "No additional eligible bridges. Check /glue or restart Pi for newly configured packages.",
         "info",
       );
     const labels = eligible.map((id) => `${GLUE_RELEASES[id].name}@${GLUE_RELEASES[id].version}`);
-    const both = "Both listed bridges";
+    const all = eligible.length === 2 ? "Both listed bridges" : "All listed bridges";
     const choice = await ui.select(
       "Which local bridge should Pi load?",
-      eligible.length === 2 ? [...labels, both] : labels,
+      eligible.length > 1 ? [...labels, all] : labels,
     );
     const selected =
-      choice === both && eligible.length === 2
+      choice === all && eligible.length > 1
         ? eligible
         : eligible.filter((_, i) => labels[i] === choice);
     if (!selected.length) return;
@@ -209,18 +223,36 @@ export async function guide(pi: ExtensionAPI, ctx: ExtensionCommandContext) {
         throw new Refused(`Destination already exists for ${id}; no files overwritten.`);
       return `${GLUE_RELEASES[id].name}@${GLUE_RELEASES[id].version}\nCopy verified package from ${dir}\n+ ${targets[i]}`;
     });
+    const childEntry =
+      selected.includes(affinity) && inventory(pi).has("pi-subagents")
+        ? join(targets[selected.indexOf(affinity)], "dist/index.js")
+        : undefined;
+    if (childEntry) childSettings(initial.settings, childEntry);
     const preview = [
       ...changes,
+      ...(selected.includes(affinity)
+        ? [
+            "Forward session and available parent IDs to the loopback endpoints in cliproxyAffinity.endpoints.",
+          ]
+        : []),
+      ...(childEntry
+        ? [
+            `Append ${childEntry} to subagents.defaultSubagentOnlyExtensions (agent overrides still apply).`,
+          ]
+        : []),
       `Copy package.json, dist/index.js, README.md and LICENSE for each selection.`,
       `Append the + paths to packages in ${path} (all projects; rewrite JSON with private file permissions).`,
       "New copies run with your permissions after restart. No network, tool selection changes or automatic reload.",
     ].join("\n");
     if ((await ui.confirm("Install selected Pi Glue packages?", preview)) !== true)
       return ui.notify("Cancelled. No changes.", "info");
-    const stillEligible = options(pi, ctx, home, sources);
-    if (!selected.every((id) => stillEligible.includes(id)))
+    const stillEligible = options(pi, ctx, home, initial);
+    if (
+      !selected.every((id) => stillEligible.includes(id)) ||
+      (selected.includes(affinity) && Boolean(childEntry) !== inventory(pi).has("pi-subagents"))
+    )
       throw new Refused("Eligibility changed. Review a fresh preview.");
-    commit(home, original, selected, root, targets);
+    commit(home, initial.original, selected, root, targets, childEntry);
     ui.notify(
       `Installed ${selected.join(", ")}. Start a new Pi session, then check /glue.`,
       "info",

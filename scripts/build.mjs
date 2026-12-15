@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
-// Pin reviewed local release bytes without embedding either bridge's executable code.
+// Pin reviewed local release bytes without embedding the bridges' executable code.
 const catalog = {};
 
 // Bundle only this workspace and the shared checks it actually imports. Pi owns its peers.
-for (const name of ["goal-subagents", "goal-processes", "pi-glue"]) {
+for (const name of ["goal-subagents", "goal-processes", "cliproxy-affinity", "pi-glue"]) {
   const root = `packages/${name}`;
   const { metafile } = await build({
     entryPoints: [`${root}/src/index.ts`],

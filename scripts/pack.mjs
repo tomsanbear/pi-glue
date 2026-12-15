@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 const dest = resolve("artifacts");
 mkdirSync(dest, { recursive: true });
 const lines = [];
-for (const folder of ["pi-glue", "goal-subagents", "goal-processes"]) {
+for (const folder of ["pi-glue", "goal-subagents", "goal-processes", "cliproxy-affinity"]) {
   const root = resolve("packages", folder);
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.deepEqual(manifest.pi.extensions, ["./dist/index.js"]);

@@ -13,7 +13,7 @@ tkt doctor
 tkt rollup --tag v0.1
 ```
 
-`npm run check` runs TypeScript, Biome, unit and real scheduler/RPC contract tests, then ticket lint. `npm run pack:local` bundles each extension with only the shared code it uses, inspects each archive and writes three installable directories, `.tgz` files and `SHA256SUMS` under `artifacts/`. `npm run smoke` tests the archives from that build; `npm run verify` runs all three stages in order. `npm run format` applies Biome fixes.
+`npm run check` runs TypeScript, Biome, unit and real scheduler/RPC contract tests, then ticket lint. `npm run pack:local` bundles each extension with only the shared code it uses, inspects each archive and writes four installable directories, `.tgz` files and `SHA256SUMS` under `artifacts/`. `npm run smoke` tests the archives from that build; `npm run verify` runs all three stages in order. `npm run format` applies Biome fixes.
 
 Smoke tests use temporary homes, an offline npm install and Pi RPC with a scripted faux provider. Only test-owned goals and a temporary marker-driven monitor are created. They do not delegate any work or send paid model requests. The isolated contract tests import fixture implementations to exercise real scheduler and RPC behaviour; shipped extensions use only public APIs. The build rejects imports from sibling packages or bundled external implementations.
 

@@ -1,4 +1,5 @@
 import { type ExtensionAPI, VERSION } from "@earendil-works/pi-coding-agent";
+import { affinity } from "../../../shared/affinity.ts";
 import {
   goal,
   inactiveReason,
@@ -12,7 +13,7 @@ import { guide } from "./install.ts";
 
 export default function discovery(pi: ExtensionAPI) {
   pi.registerCommand("glue", {
-    description: "Check Goal-X integrations or use /glue install for approved local installation",
+    description: "Check Pi integrations or use /glue install for approved local installation",
     handler: async (args, ctx) => {
       if (args.trim() === "install") return guide(pi, ctx);
       const found = inventory(pi);
@@ -28,6 +29,10 @@ export default function discovery(pi: ExtensionAPI) {
           : `eligible by version; @pi-glue/${id} not loaded`;
         lines.push(`${id}: ${live ?? fallback}`);
       }
+      const routing = status(pi.events, affinity, ctx.sessionManager.getSessionId());
+      lines.push(
+        `${affinity}: ${routing ?? "not loaded; set cliproxyAffinity.endpoints in user settings before /glue install (Pi 1.10.0, optional Subagents 0.90.0)"}`,
+      );
       ctx.ui.notify(lines.join("\n"), "info");
     },
   });

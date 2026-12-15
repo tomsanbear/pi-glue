@@ -367,6 +367,53 @@ test("guided installation: changed inputs or a second-copy failure never commit 
   assert.match(await next.command("glue"), /goal-processes: active/);
 });
 
+test("guided affinity installs a verified child default only with approval and loaded Subagents", async (t) => {
+  const id = "cliproxy-affinity";
+  for (const upstream of [[], [agents]]) {
+    const s = await sandbox(t, [discovery], upstream);
+    assert.match(await s.command("glue"), /cliproxy-affinity: not loaded/);
+    assert.match(await s.command("glue install"), /No additional eligible/);
+    const other = join(s.root, "other.js");
+    const before = {
+      ...json(settings(s)),
+      cliproxyAffinity: { endpoints: ["http://127.0.0.1:8317/v1"] },
+      subagents: { defaultSubagentOnlyExtensions: [other], defaultThinking: "medium" },
+    };
+    writeFileSync(settings(s), JSON.stringify(before));
+    const prior = snapshot(s);
+    const entry = join(destination(s, id), "dist/index.js");
+    for (const confirmed of [false, true]) {
+      const result = await s.command(
+        "glue install",
+        dialog([id], (preview) => {
+          assert.ok(preview.includes("cliproxyAffinity.endpoints"));
+          assert.equal(preview.includes(entry), upstream.length > 0);
+          assert.deepEqual(snapshot(s), prior);
+          return { confirmed };
+        }),
+      );
+      if (!confirmed) {
+        assert.match(result, /Cancelled/);
+        assert.deepEqual(snapshot(s), prior);
+      } else assert.match(result, /Installed cliproxy-affinity/);
+    }
+    assert.deepEqual(json(settings(s)), {
+      ...before,
+      packages: [...before.packages, destination(s, id)],
+      subagents: {
+        ...before.subagents,
+        defaultSubagentOnlyExtensions: upstream.length ? [other, entry] : [other],
+      },
+    });
+    const fresh = await s.restart([discovery, id]);
+    const report = await fresh.command("glue");
+    assert.match(report, /cliproxy-affinity: idle: current model not matched/);
+    assert.equal(report.includes("child default set"), upstream.length > 0);
+    assert.ok(!report.includes("127.0.0.1"));
+    assert.match(await fresh.command("glue install"), /No additional eligible/);
+  }
+});
+
 test("offline discovery archive alone: both integrations missing", async (t) => {
   const s = await sandbox(t, [discovery], []);
   const report = await s.command("glue");

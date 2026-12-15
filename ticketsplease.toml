@@ -31,6 +31,7 @@ backend = "none"
 workspace = ["package*.json", "tsconfig.json", "biome.json", ".gitignore", "LICENSE", "packages/*/package.json"]
 core = ["shared/**", "test/core*", "scripts/build.*"]
 discovery = ["packages/pi-glue/src/**"]
+affinity = ["packages/cliproxy-affinity/src/**", "test/affinity*"]
 subagents = ["packages/goal-subagents/src/**", "test/subagents*"]
 processes = ["packages/goal-processes/src/**", "test/processes*"]
 contracts = ["test/contracts/**"]

@@ -5,7 +5,7 @@ status: in-progress
 priority: p2
 dependencies: []
 related: []
-scopes: [workspace, core, discovery, contracts, release, docs]
+scopes: [workspace, core, discovery, contracts, release, docs, affinity]
 shared_scopes: [project/tickets]
 paths: [packages/cliproxy-affinity/src/**, test/affinity*]
 tags: [follow-up]

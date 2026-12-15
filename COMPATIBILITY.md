@@ -1,8 +1,8 @@
-# Compatibility and limits · discovery 0.2.0, bridges 0.1.0
+# Compatibility and limits · discovery 0.3.0, bridges 0.1.0
 
 ## Verified versus eligible
 
-The local release was exercised on macOS, Node 24.15.0, npm 11.12.1 and Pi 1.10.0. The workspace locks Pi and the upstream plugin versions for repeatable tests. Package manifests require Node 22.19 or later. The host version gate is Pi 1.10.x; other patch versions and Node versions are not certified by this run.
+The local release was exercised on macOS, Node 24.15.0, npm 11.12.1 and Pi 1.10.0. The workspace locks Pi and the upstream plugin versions for repeatable tests. Package manifests require Node 22.19 or later. The Goal-X bridges admit Pi 1.10.x; the affinity bridge requires Pi 1.10.0; other patch versions and Node versions are not certified by this run.
 
 | Integration | Verified in packed Pi sessions | Other releases eligible for checks, not certified |
 | --- | --- | --- |
@@ -15,6 +15,12 @@ The local release was exercised on macOS, Node 24.15.0, npm 11.12.1 and Pi 1.10.
 Goal-X's [busy hook](https://github.com/tmonk/pi-goal-x/pull/183) is unacknowledged. The 0.35.x releases inspected lack this hook; 0.36.0–0.36.4 have it. Glue cannot prove receipt by an arbitrary fork. [Subagents RPC](https://github.com/nicobailon/pi-subagents/blob/main/docs/extension-api.md) advertises capabilities; `jobsChanged` appeared in 0.83.0. The bridge also checks `asyncStarted`, `childStatus`, `asyncComplete`, `processTerminal`, current-session identity and the authoritative `fleet.totalActive`, not the bounded display list. The original `pi-goal-subagents-bridge` takes precedence. The two Glue bridges publish distinct source counts; a second copy of a bridge cannot claim the same session responsibility.
 
 The monitor bridge checks the [Processes list protocol](https://github.com/aliou/pi-processes/blob/main/docs/events.md) and requires active `process`, `update_goal` and `glue_wait` tools. If Pi excludes the registered `glue_wait` tool, `/glue` and `/glue-cancel` report it as inactive. Only the user can opt in by including it in the tool selection. It only accepts a wait after [Goal-X host RPC](https://github.com/tmonk/pi-goal-x/blob/main/docs/host-rpc.md) confirms a running focused goal, normal continuation settings and matching session. It won't enable strict contracts or modify an allowlist. Strict goals should use their own scheduler protocol. Neither integration coordinates a Subagents child session. Processes supports macOS and Linux, not Windows.
+
+## CLIProxyAPI affinity
+
+The independent `@pi-glue/cliproxy-affinity` bridge uses Pi 1.10.0's public `session_start`, session manager and `before_provider_headers` hooks. It requires no other plugin. If pi-subagents is detected, only 0.90.0 qualifies. The guided installer uses the documented `subagents.defaultSubagentOnlyExtensions` setting for foreground and background children, not mandatory extension registration. Agent overrides and extension denials retain precedence. An isolated child may not see the parent plugin in its own inventory.
+
+The negative control is a Responses child with a parent file: ordinary requests have no parent header, and `cacheRetention: "none"` omits both IDs. The bridge adds the child's `session-id` and available `x-codex-parent-thread-id` only on [explicitly matched local models](packages/cliproxy-affinity/README.md). A separate Pi session or model can have a different binding. Account selection, expiry, credential failures and cache contents belong to the gateway and upstream. No live accounts are required for the packed tests. Retire the workaround when native Pi and Subagents pass those controls with the expected routing headers and no bridge.
 
 ## Timing and limits
 

@@ -1,12 +1,15 @@
 # pi-glue
 
-Local Pi extensions for coordinating Goal-X with background work. **Local builds: discovery 0.2.0 and bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
+Local Pi extensions for Goal-X coordination and CLIProxyAPI routing. **Local builds: discovery 0.3.0 and bridges 0.1.0.** Nothing in this repo has to be installed globally to build or test it.
 
 | Package name | Directory under `artifacts/` | When you need it |
 | --- | --- | --- |
 | `pi-glue` | `pi-glue` | `/glue` shows loaded versions, unmet prerequisites and live bridge status. Optional. |
 | `@pi-glue/goal-subagents` | `goal-subagents` | Hold automatic goal continuations while the current parent has active fleet entries. |
 | `@pi-glue/goal-processes` | `goal-processes` | Let the agent explicitly wait for the next monitor event instead of spending idle goal turns. |
+| `@pi-glue/cliproxy-affinity` | `cliproxy-affinity` | Send session and parent IDs to a configured local CLIProxyAPI server. |
+
+For `@pi-glue/cliproxy-affinity` (`artifacts/cliproxy-affinity`), [configure your local proxy endpoints](packages/cliproxy-affinity/README.md) before installation. The bridge forwards session and parent identity without changing prompt caching or choosing accounts. It is a local build, not an npm release.
 
 Each archive includes one bundled extension, its manifest, README and MIT license. The bridges operate independently. Discovery offers optional, offline installation. No package includes upstream plugins or downloads code. See [compatibility](COMPATIBILITY.md) before enabling a bridge.
 
@@ -18,7 +21,7 @@ For a stable local installation, verify the archives with `shasum -a 256 -c SHA2
 
 ### Guided local installation
 
-With discovery loaded, `/glue` is still read-only. Use `/glue install` in a parent session to add eligible bridges. Choose one or both, enter the absolute path to the `artifacts/` directory containing the corresponding `goal-processes/` or `goal-subagents/` folders, then review the version, source, destination and user settings path. Extracted archives work too: put each archive’s `package/` contents in the corresponding folder. Only use discovery builds you trust.
+With discovery loaded, `/glue` is still read-only. Use `/glue install` in a parent session to add eligible bridges. Choose one or all eligible bridges, enter the absolute path to the `artifacts/` directory containing their package folders, then review the version, source, destination and user settings path. With Subagents 0.90.0 loaded, installing affinity also appends its entry to `subagents.defaultSubagentOnlyExtensions` in that same confirmed settings change. Remove that entry before uninstalling affinity. Extracted archives work too: put each archive’s `package/` contents in the corresponding folder. Only use discovery builds you trust.
 
 Nothing is written before confirmation. Glue checks the four files against digests embedded in the discovery build, copies the chosen files under Pi's agent directory, and appends their absolute paths to user `settings.json` for all projects. No npm requests, upstream installs, changes to tool selection, migrations or automatic reloads. Restart Pi and use `/glue` to check live status. Configured packages aren't offered again. An explicit allowlist must permit `glue_wait` for the monitor integration to work.
 
