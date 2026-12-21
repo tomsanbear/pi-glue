@@ -18,8 +18,10 @@ function localEndpoint(value: unknown): value is string {
 
 export function affinityConfig(settings: unknown, found: Inventory, host: string) {
   if (host !== "1.10.0") return { reason: "unsupported Pi (requires 1.10.0)" };
-  if (found.has("pi-subagents") && found.get("pi-subagents") !== "0.90.0")
-    return { reason: "unsupported Subagents (requires 0.90.0 when loaded)" };
+  // 0.91.0 still documents defaultSubagentOnlyExtensions. The tool split is unused here.
+  const subagents = found.get("pi-subagents");
+  if (found.has("pi-subagents") && subagents !== "0.90.0" && subagents !== "0.91.0")
+    return { reason: "unsupported Subagents (requires 0.90.0 or 0.91.0 when loaded)" };
   const config =
     settings && typeof settings === "object" && "cliproxyAffinity" in settings
       ? settings.cliproxyAffinity

@@ -95,7 +95,6 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false, pr
   );
   const dirs = pkgs.map((p) => join(root, "node_modules", p.name));
   for (const [i, pkg] of pkgs.entries()) {
-    if (pkg.name === "@pi-glue/goal-subagents") continue;
     const manifest = json(join(dirs[i], "package.json"));
     assert.equal(manifest.repository.url, "git+https://github.com/tomsanbear/pi-glue.git");
     assert.equal(manifest.repository.directory, `packages/${folders[i]}`);
@@ -446,21 +445,15 @@ test("standalone fleet archive: real Subagents RPC without discovery or Processe
   assert.match(await s.command("glue-subagents"), /active: RPC v1, 0 fleet entries/);
   assert.match(await s.command("smoke-state"), /fixture 0 false/);
 });
-test("candidate evaluation: native waitTool.name changes only the Subagents wait name", async (t) => {
+test("candidate evaluation: Subagents 0.91 wait tool does not replace glue_wait", async (t) => {
   const s = await sandbox(t, [discovery, sub, proc], [goals, agents, processes]);
-  const folder = join(s.root, "agent", "extensions", "subagent");
-  const tools = async (session) => (await session.command("smoke-tools")).split(",");
-  const original = await tools(s);
-  assert.ok(original.includes("bg_wait") && original.includes("glue_wait"));
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "config.json"), JSON.stringify({ waitTool: { name: "fleet_wait" } }));
-  const next = await s.restart([discovery, sub, proc]);
-  assert.deepEqual(
-    await tools(next),
-    original.map((tool) => (tool === "bg_wait" ? "fleet_wait" : tool)).sort(),
-  );
-  assert.match(await next.command("glue-subagents"), /active: RPC v1/);
-  assert.match(await next.command("smoke-state"), /fixture 0 true/);
+  const tools = (await s.command("smoke-tools")).split(",");
+  // 0.91 removed bg_wait and the waitTool rename. A leftover waitTool key fails
+  // Subagents config load; Glue's own tool stays registered beside subagent_wait.
+  assert.ok(tools.includes("subagent_wait") && tools.includes("glue_wait"));
+  assert.equal(tools.includes("bg_wait"), false);
+  assert.match(await s.command("glue-subagents"), /active: RPC v1/);
+  assert.match(await s.command("smoke-state"), /fixture 0 true/);
 });
 
 test("standalone monitor archive: active without discovery or Subagents", async (t) => {

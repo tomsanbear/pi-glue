@@ -248,6 +248,8 @@ test("packed affinity: native Pi sessions, child loading, summaries and isolatio
   await check(child(), { baseUrl: `${local}/other`, active: false, summaries: true });
   await check(child(), { provider: "unrelated", active: false, summaries: true });
   installPlugin("0.91.0");
+  await check(child(), { config: withPlugin, mode: "foreground", linked: true, summaries: true });
+  installPlugin("0.92.0");
   await check(pi.SessionManager.inMemory(root), {
     config: withPlugin,
     active: false,

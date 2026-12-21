@@ -46,6 +46,16 @@ export function inChild() {
 
 // For unversioned busy events, admit only releases whose hook was inspected.
 // RPC and list support are separately checked at the point of use.
+// 0.39.2 was diffed against 0.36.2: busy reports and host RPC v1 snapshot/settings
+// are unchanged. 0.37–0.39 additions (quiet hours, hooks, sinks) do not replace them.
+function goalAdmitted(version: string) {
+  return /^0\.(?:36\.[0-4]|37\.[0-1]|38\.[0-1]|39\.[0-2])$/.test(version);
+}
+
+function subagentsAdmitted(version: string) {
+  return /^0\.(?:8[3-9]\.(?:0|[1-9]\d*)|90\.0|91\.0)$/.test(version);
+}
+
 export function inactiveReason(
   id: Link,
   found: Inventory,
@@ -58,12 +68,12 @@ export function inactiveReason(
   const missing = [goal, upstream].filter((name) => !found.has(name));
   if (missing.length) return `missing loaded package: ${missing.join(", ")}`;
   if (!/^1\.10\.(0|[1-9]\d*)$/.test(host)) return "unsupported Pi (requires stable 1.10.x)";
-  if (!/^0\.36\.[0-4]$/.test(found.get(goal) ?? ""))
-    return "unsupported Goal-X (busy hook checked in 0.36.0–0.36.4)";
+  if (!goalAdmitted(found.get(goal) ?? ""))
+    return "unsupported Goal-X (busy hook checked in 0.36.0–0.39.2)";
   const version = found.get(upstream) ?? "";
-  if (id === "goal-subagents" && !/^0\.(?:8[3-9]\.(?:0|[1-9]\d*)|90\.0)$/.test(version))
-    return "unsupported Subagents (requires 0.83.0–0.90.0 and RPC v1)";
-  if (id === "goal-processes" && version !== "0.14.0")
-    return "unsupported pi-processes (requires 0.14.0)";
+  if (id === "goal-subagents" && !subagentsAdmitted(version))
+    return "unsupported Subagents (requires 0.83.0–0.89.x, 0.90.0 or 0.91.0, and RPC v1)";
+  if (id === "goal-processes" && version !== "0.14.0" && version !== "0.14.1")
+    return "unsupported pi-processes (requires 0.14.0 or 0.14.1)";
   return undefined;
 }

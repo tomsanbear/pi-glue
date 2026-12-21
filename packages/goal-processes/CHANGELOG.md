@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Admit Goal-X 0.36.0–0.39.2 and pi-processes 0.14.0 or 0.14.1. The wait still uses host RPC v1 and `pi-goal:busy`.
+
 ## 0.2.0
 
 - After a peer message wakes a waiting session, `glue_wait` can repeat the same wait or replace it. An invalid replacement preserves the original wait.

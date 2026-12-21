@@ -21,7 +21,7 @@ for (const folder of ["pi-glue", "goal-subagents", "goal-processes", "cliproxy-a
   const stage = join(dest, folder);
   mkdirSync(join(stage, "dist"), { recursive: true });
   copyFileSync("LICENSE", join(stage, "LICENSE"));
-  const changelog = folder === "goal-subagents" ? [] : ["CHANGELOG.md"];
+  const changelog = ["CHANGELOG.md"];
   for (const file of ["README.md", "package.json", "dist/index.js", ...changelog])
     copyFileSync(join(root, file), join(stage, file));
   const [archive] = JSON.parse(

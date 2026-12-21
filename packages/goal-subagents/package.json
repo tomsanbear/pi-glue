@@ -1,6 +1,12 @@
 {
   "name": "@pi-glue/goal-subagents",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tomsanbear/pi-glue.git",
+    "directory": "packages/goal-subagents"
+  },
+  "bugs": "https://github.com/tomsanbear/pi-glue/issues",
   "description": "Hold automatic Goal-X continuations while Subagents work",
   "license": "MIT",
   "type": "module",
@@ -10,6 +16,7 @@
   ],
   "files": [
     "dist/index.js",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "pi": {

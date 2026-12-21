@@ -8,9 +8,9 @@ const sub = "goal-subagents";
 const proc = "goal-processes";
 const valid = () =>
   new Map<string, string>([
-    [goal, "0.36.2"],
-    [partners[sub], "0.90.0"],
-    [partners[proc], "0.14.0"],
+    [goal, "0.39.2"],
+    [partners[sub], "0.91.0"],
+    [partners[proc], "0.14.1"],
   ]);
 
 test("separate eligibility from an installed or capable owner", () => {
@@ -24,20 +24,34 @@ test("separate eligibility from an installed or capable owner", () => {
   found.set(legacy, "0.1.0");
   assert.match(inactiveReason(sub, found, "1.10.0", false) ?? "", /existing owner/);
   assert.equal(inactiveReason(proc, found, "1.10.0", false), undefined);
+  for (const [name, version] of [
+    [goal, "0.36.2"],
+    [partners[sub], "0.90.0"],
+    [partners[proc], "0.14.0"],
+  ] as const) {
+    const earlier = valid();
+    earlier.set(name, version);
+    assert.equal(inactiveReason(sub, earlier, "1.10.0", false), undefined);
+    assert.equal(inactiveReason(proc, earlier, "1.10.0", false), undefined);
+  }
 });
 
 test("do not assume support for uninspected busy hooks, older event sets or prereleases", () => {
-  for (const v of ["0.35.6", "0.36.5", "0.36.2-beta", "unknown", "ambiguous"]) {
+  for (const v of ["0.35.6", "0.36.5", "0.39.3", "0.40.0", "0.36.2-beta", "unknown", "ambiguous"]) {
     assert.match(inactiveReason(sub, valid().set(goal, v), "1.10.0", false) ?? "", /Goal-X/);
   }
-  assert.match(
-    inactiveReason(sub, valid().set(partners[sub], "0.82.0"), "1.10.0", false) ?? "",
-    /Subagents/,
-  );
-  assert.match(
-    inactiveReason(proc, valid().set(partners[proc], "0.13.0"), "1.10.0", false) ?? "",
-    /pi-processes/,
-  );
+  for (const v of ["0.82.0", "0.91.1", "0.92.0"]) {
+    assert.match(
+      inactiveReason(sub, valid().set(partners[sub], v), "1.10.0", false) ?? "",
+      /Subagents/,
+    );
+  }
+  for (const v of ["0.13.0", "0.14.2"]) {
+    assert.match(
+      inactiveReason(proc, valid().set(partners[proc], v), "1.10.0", false) ?? "",
+      /pi-processes/,
+    );
+  }
 });
 
 test("one diagnostic owner per responsibility and session, releasable on shutdown", () => {

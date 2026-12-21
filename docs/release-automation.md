@@ -4,7 +4,7 @@
 
 ## Evidence and prerequisites
 
-The local baseline is Pi 1.10.0, Goal-X 0.36.2, Subagents 0.90.0, Processes 0.14.0 and Node 24.15.0. `npm run verify` already checks the lockfile's installed inputs, compiles, tests, packs and smoke-tests local archives. `scripts/pack.mjs` emits `artifacts/SHA256SUMS`. Historical archives can coexist there: both discovery 0.1.0 and 0.2.0 appeared locally. Never glob `*.tgz` for promotion. The release set must come from reviewed package manifests, not directory contents.
+The local baseline is Pi 1.10.0, Goal-X 0.39.2, Subagents 0.91.0, Processes 0.14.1 and Node 24.15.0. `npm run verify` already checks the lockfile's installed inputs, compiles, tests, packs and smoke-tests local archives. `scripts/pack.mjs` emits `artifacts/SHA256SUMS`. Historical archives can coexist there: both discovery 0.1.0 and 0.2.0 appeared locally. Never glob `*.tgz` for promotion. The release set must come from reviewed package manifests, not directory contents.
 
 `npm stage --help` on local npm 11.12.1 returned “Unknown command”. **Stop** if the selected CLI, registry or package policy cannot stage an exact tarball for separate human approval. Verify an explicit CLI pin and staging-only trusted publishing in a disposable authorized environment before implementation. Do not substitute `npm publish`, a dist-tag, or an automatically approved workflow. A prerelease tag still distributes public code. See [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and the selected CLI's staging documentation when provisioning.
 

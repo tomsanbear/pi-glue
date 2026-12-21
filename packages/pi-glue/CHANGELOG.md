@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- Admit Goal-X 0.36.0–0.39.2, Subagents 0.91.0 and Processes 0.14.1. Releases outside that inspected window stay inactive.
+- Affinity eligibility is Subagents 0.90.0 or 0.91.0 when that package is loaded.
+
 ## 0.3.2
 
 - `/glue` reports whether CLIProxyAPI session routing is active, which compatibility checks apply and whether the child extension default is set.

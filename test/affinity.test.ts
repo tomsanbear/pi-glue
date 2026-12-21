@@ -56,12 +56,13 @@ test("opt in at user level; malformed and unsupported combinations fail closed",
     );
   for (const version of ["1.10.0-beta", "1.9.9", "1.11.0"])
     assert.match(affinityConfig(settings, new Map(), version).reason ?? "", /unsupported Pi/);
-  for (const version of ["unknown", "ambiguous", "0.89.0", "0.91.0"])
+  for (const version of ["unknown", "ambiguous", "0.89.0", "0.91.1", "0.92.0"])
     assert.match(
       affinityConfig(settings, new Map([["pi-subagents", version]]), host).reason ?? "",
       /unsupported Subagents/,
     );
-  assert.ok(affinityConfig(settings, new Map([["pi-subagents", "0.90.0"]]), host).endpoints);
+  for (const version of ["0.90.0", "0.91.0"])
+    assert.ok(affinityConfig(settings, new Map([["pi-subagents", version]]), host).endpoints);
 });
 
 test("parent is a bounded JSONL header, never a filename or a second message", (t) => {

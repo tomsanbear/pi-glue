@@ -4,7 +4,7 @@
 
 ## Evidence
 
-On Node 24.15.0, run `node --test test/contracts/child-drain.test.mjs`. The fixture uses the locked Subagents 0.90.0 drain implementation, its public `pi-subagents/background-work` API and the Processes 0.14.0 manager. Three real shell jobs wait for input in a temporary directory. A test-only provider supplies explicit item ownership. No model or delegated agent is involved.
+On Node 24.15.0, run `node --test test/contracts/child-drain.test.mjs`. The fixture uses the locked Subagents drain implementation, its public `pi-subagents/background-work` API and the Processes manager. Re-ran on Subagents 0.91.0 and Processes 0.14.1; the observations first recorded on 0.90.0 and 0.14.0 still hold. Three real shell jobs wait for input in a temporary directory. A test-only provider supplies explicit item ownership. No model or delegated agent is involved.
 
 | Probe | Observation |
 | --- | --- |
