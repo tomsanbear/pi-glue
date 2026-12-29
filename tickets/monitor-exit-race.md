@@ -1,7 +1,7 @@
 ---
 id: monitor-exit-race
 title: Distinguish a process that already exited from an invalid monitor target
-status: todo
+status: done
 priority: p2
 dependencies: []
 related: [monitor-rearm]

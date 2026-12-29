@@ -50,7 +50,39 @@ export default function smoke(pi: ExtensionAPI) {
   // Only the scripted provider knows the next response. The observation hook
   // reads the public boundary, tool actions and live wake metadata, not that script.
   const scenario = process.env.GLUE_PREFIX_PROBE;
-  if (scenario === "notifications") {
+  if (scenario === "already-exited") {
+    // Wait for producer evidence, not a delay or a guessed process ID.
+    const ended = new Promise<string>((resolve) => {
+      const off = pi.events.on("processes:ended", (raw) => {
+        off();
+        resolve((raw as { id: string }).id);
+      });
+    });
+    faux.setResponses([
+      fauxAssistantMessage(
+        fauxToolCall("process", {
+          action: "start",
+          name: "quick exit",
+          command: "true",
+          notify: { onSuccess: "context" },
+        }),
+      ),
+      async () =>
+        fauxAssistantMessage(fauxToolCall("glue_wait", { targets: [{ id: await ended }] })),
+      fauxAssistantMessage("Handled terminal result."),
+    ]);
+    pi.registerCommand("smoke-exit", {
+      description: "Run the early exit fixture",
+      handler: async () => {
+        setImmediate(() =>
+          pi.sendMessage(
+            { customType: "fixture", content: "Test terminal target", display: false },
+            { triggerTurn: true },
+          ),
+        );
+      },
+    });
+  } else if (scenario === "notifications") {
     // Replay public events through the actual producer and Pi, not a mock sender.
     let summaries: string[] = [];
     faux.setResponses([

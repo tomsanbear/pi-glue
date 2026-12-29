@@ -96,7 +96,19 @@ export default function goalProcesses(pi: ExtensionAPI) {
           };
         }
         if (action !== "arm" || !params.targets) throw new Error("Arming requires targets.");
-        await hold.arm(params.targets, signal);
+        const ended = await hold.arm(params.targets, signal);
+        if (ended) {
+          const details = { ...hold.status(), ended };
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Process already ended. No new hold; inspect the result before continuing. ${JSON.stringify(details)}`,
+              },
+            ],
+            details,
+          };
+        }
         return {
           content: [
             {

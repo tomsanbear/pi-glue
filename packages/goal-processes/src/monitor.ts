@@ -21,6 +21,25 @@ export function list(bus: Bus) {
 // or moving a watch cannot silently retarget an outstanding dependency.
 function select(bus: Bus, targets: Target[]) {
   const rows = list(bus);
+  // An exit satisfies the any-of request even if the producer discarded its
+  // watches. Missing rows and termination timeouts are not evidence of exit.
+  for (const { id } of targets) {
+    const row = rows.find((item) => item?.id === id);
+    if (row?.status !== "exited" && row?.status !== "killed") continue;
+    const exitCode =
+      typeof row.exitCode === "number" && Number.isInteger(row.exitCode) ? row.exitCode : null;
+    return {
+      id,
+      status: row.status,
+      exitCode,
+      endReason: typeof row.endReason === "string" ? row.endReason : null,
+      success:
+        row.status === "exited" &&
+        row.endReason === "exit" &&
+        row.success === true &&
+        exitCode === 0,
+    };
+  }
   return targets.map(({ id, watch }) => {
     const row = rows.find((item) => item?.id === id);
     const watches = record(row?.wake)?.watches;
@@ -53,7 +72,7 @@ function select(bus: Bus, targets: Target[]) {
 
 type Wait = {
   targets: Target[];
-  definitions: ReturnType<typeof select>;
+  definitions: Extract<ReturnType<typeof select>, unknown[]>;
   controller: AbortController;
   goal?: string;
   release?: NodeJS.Immediate;
@@ -100,11 +119,14 @@ export class MonitorHold {
   async arm(targets: Target[], signal?: AbortSignal) {
     if (!this.off.length) throw new Error("Session ended.");
     if (this.pending) throw new Error("Monitor registration in progress.");
+    signal?.throwIfAborted();
     if (this.current?.release) this.cancel();
     const previous = this.current;
+    const definitions = select(this.bus, targets);
+    if (!Array.isArray(definitions)) return definitions;
     const wait: Wait = {
       targets,
-      definitions: select(this.bus, targets),
+      definitions,
       controller: new AbortController(),
     };
     // Capture events even while the snapshot request is pending. Do not publish
@@ -127,7 +149,14 @@ export class MonitorHold {
         this.cancel();
         throw new Error("Focused goal changed; review its dependencies before waiting.");
       }
-      if (this.current !== previous || previous?.release || wait.release || !this.unchanged(wait))
+      const confirmed = select(this.bus, targets);
+      if (!Array.isArray(confirmed)) return confirmed;
+      if (
+        this.current !== previous ||
+        previous?.release ||
+        wait.release ||
+        JSON.stringify(confirmed) !== JSON.stringify(wait.definitions)
+      )
         throw new Error("Monitor changed during registration; review recent events.");
       wait.goal = id;
       this.current = wait;

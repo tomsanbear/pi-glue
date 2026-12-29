@@ -2,6 +2,7 @@
 
 ## 0.2.2
 
+- Report a process that already exited before or during registration. Continue the current run without replacing an unrelated hold.
 - Support Pi 1.12.0, Goal-X 0.39.4 and Processes 0.15.0. Upgrade Processes to stop duplicate notifications reaching the model.
 
 ## 0.2.1

@@ -369,6 +369,48 @@ test("strict mode and lost session ownership invalidate an existing hold on re-a
   }
 });
 
+test("a confirmed terminal member satisfies any-of without publishing a hold or claiming job success", async (t) => {
+  const h = monitors(t);
+  for (const [status, exitCode, success] of [
+    ["exited", 0, true],
+    ["exited", 7, false],
+    ["killed", null, false],
+  ]) {
+    Object.assign(h.rows[1], {
+      status,
+      exitCode,
+      success,
+      endReason: status === "killed" ? "signal" : "exit",
+      wake: undefined,
+    });
+    const ended = await h.hold.arm([{ id: "events" }, { id: "space", watch: 0 }]);
+    assert.equal(ended.id, "space");
+    assert.equal(ended.success, success);
+    assert.equal(ended.exitCode, exitCode);
+    assert.equal(h.hold.status().state, "idle");
+  }
+  h.rows[1].status = "terminate_timeout";
+  await assert.rejects(h.hold.arm([{ id: "space" }]), /running processes/);
+  assert.deepEqual(h.counts, []);
+  assert.equal(h.sent.length, 0);
+  assert.equal(h.rows[0].status, "running");
+});
+
+test("exit before or during a replacement reports the result without clearing the old hold", async (t) => {
+  const h = monitors(t);
+  await h.arm();
+  const replace = () => h.hold.arm([{ id: "health" }]);
+  const pending = replace();
+  Object.assign(h.rows[2], { status: "exited", exitCode: 3, success: false, endReason: "exit" });
+  h.bus.emit("processes:ended", h.rows[2]);
+  assert.equal((await pending).exitCode, 3);
+  assert.equal((await replace()).success, false);
+  await nextEvent();
+  assert.deepEqual(h.hold.status().targets, [{ id: "events", watch: 0 }, { id: "space" }]);
+  assert.deepEqual(h.counts, [1, 1]);
+  assert.equal(h.sent.length, 0);
+});
+
 test("an aborted replacement or a candidate exit cannot erase the previous wait", async (t) => {
   const h = monitors(t);
   await h.arm();

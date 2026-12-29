@@ -432,6 +432,21 @@ test("guided affinity installs a verified child default only with approval and l
   }
 });
 
+test("packed glue_wait reports a finished job and continues the run without a hold", async (t) => {
+  const s = await sandbox(t, [proc], [goals, processes], [], false, "already-exited");
+  await s.command("smoke-exit");
+  const result = (
+    await s.until((e) => e.type === "tool_execution_end" && e.toolName === "glue_wait")
+  ).result;
+  assert.equal(result.details.state, "idle");
+  assert.equal(result.details.ended.exitCode, 0);
+  assert.equal(result.details.ended.success, true);
+  assert.match(result.content[0].text, /already ended/);
+  await s.until((e) => e.type === "agent_settled");
+  assert.equal(await s.command("smoke-state"), "fixture 3 true fixture");
+  assert.match(await s.command("glue-cancel"), /active: no monitor hold/);
+});
+
 for (const withGlue of [false, true]) {
   test(`one model-visible message per process event (Glue: ${withGlue})`, async (t) => {
     const s = await sandbox(
