@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Support Pi 1.12.0, Goal-X 0.39.4 and Processes 0.15.0. Upgrade Processes to stop duplicate notifications reaching the model.
+
 ## 0.2.1
 
 - Admit Goal-X 0.36.0–0.39.2 and pi-processes 0.14.0 or 0.14.1. The wait still uses host RPC v1 and `pi-goal:busy`.

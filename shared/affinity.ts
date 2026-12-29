@@ -17,7 +17,8 @@ function localEndpoint(value: unknown): value is string {
 }
 
 export function affinityConfig(settings: unknown, found: Inventory, host: string) {
-  if (host !== "1.10.0") return { reason: "unsupported Pi (requires 1.10.0)" };
+  if (host !== "1.10.0" && host !== "1.12.0")
+    return { reason: "unsupported Pi (requires 1.10.0 or 1.12.0)" };
   // 0.91.0 still documents defaultSubagentOnlyExtensions. The tool split is unused here.
   const subagents = found.get("pi-subagents");
   if (found.has("pi-subagents") && subagents !== "0.90.0" && subagents !== "0.91.0")

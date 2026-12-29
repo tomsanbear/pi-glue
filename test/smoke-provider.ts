@@ -50,7 +50,62 @@ export default function smoke(pi: ExtensionAPI) {
   // Only the scripted provider knows the next response. The observation hook
   // reads the public boundary, tool actions and live wake metadata, not that script.
   const scenario = process.env.GLUE_PREFIX_PROBE;
-  if (scenario === "peer") {
+  if (scenario === "notifications") {
+    // Replay public events through the actual producer and Pi, not a mock sender.
+    let summaries: string[] = [];
+    faux.setResponses([
+      ({ messages }) => {
+        summaries = messages.flatMap((m) =>
+          m.role !== "user"
+            ? []
+            : (typeof m.content === "string"
+                ? [m.content]
+                : m.content.flatMap((p) => (p.type === "text" ? [p.text] : []))
+              ).flatMap((text) =>
+                Array.from(
+                  text.matchAll(/<summary>(fixture-\w+)<\/summary>/g),
+                  (match) => match[1] ?? "",
+                ),
+              ),
+        );
+        return fauxAssistantMessage("Observed notifications.");
+      },
+    ]);
+    pi.registerCommand("smoke-notifications", {
+      description: "Replay process events or inspect the model input",
+      handler: async (args, ctx) => {
+        if (args === "inspect") {
+          ctx.ui.notify(
+            JSON.stringify({ summaries, calls: faux.state.callCount, launches }),
+            "info",
+          );
+          return;
+        }
+        for (const kind of args === "wake" ? ["crash"] : ["success", "log_match", "log_match"]) {
+          pi.events.emit("processes:notification", {
+            kind,
+            processId: "fixture",
+            processName: "fixture",
+            command: "true",
+            timestamp: Date.now(),
+            attention: args === "wake" ? "turn" : "context",
+            summary: `fixture-${kind}`,
+            ...(kind === "log_match"
+              ? {
+                  logMatch: {
+                    pattern: "ready",
+                    mode: "literal",
+                    stream: "stdout",
+                    line: "ready",
+                    matcherIndex: 0,
+                  },
+                }
+              : {}),
+          });
+        }
+      },
+    });
+  } else if (scenario === "peer") {
     const manage = (action: string) => fauxAssistantMessage(fauxToolCall("glue_wait", { action }));
     faux.setResponses([
       start,

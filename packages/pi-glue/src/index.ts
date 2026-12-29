@@ -31,7 +31,7 @@ export default function discovery(pi: ExtensionAPI) {
       }
       const routing = status(pi.events, affinity, ctx.sessionManager.getSessionId());
       lines.push(
-        `${affinity}: ${routing ?? "not loaded; set cliproxyAffinity.endpoints in user settings before /glue install (Pi 1.10.0, optional Subagents 0.90.0 or 0.91.0)"}`,
+        `${affinity}: ${routing ?? "not loaded; set cliproxyAffinity.endpoints in user settings before /glue install (Pi 1.10.0 or 1.12.0, optional Subagents 0.90.0 or 0.91.0)"}`,
       );
       ctx.ui.notify(lines.join("\n"), "info");
     },

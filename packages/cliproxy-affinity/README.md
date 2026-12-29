@@ -1,10 +1,10 @@
-# @pi-glue/cliproxy-affinity 0.1.2
+# @pi-glue/cliproxy-affinity 0.1.3
 
 Keep Pi's session identity on requests to a local CLIProxyAPI server, even when Pi disables prompt caching for summaries. Pi forks and workers retain their own IDs. When a parent session file is available, the proxy can use its ID to find a compatible account. The proxy still decides which account to use. This does not guarantee a cache hit or pin an unavailable credential.
 
 ## Enable routing
 
-Requires Pi 1.10.0 and Node 22.19+. The bridge works without Goal-X, discovery or Subagents. If using pi-subagents, use 0.90.0 or 0.91.0. Configure the proxy and its client key in Pi separately. This extension never configures credentials or changes provider URLs.
+Requires Pi 1.10.0 or 1.12.0 and Node 22.19+. The bridge works without Goal-X, discovery or Subagents. If using pi-subagents, use 0.90.0 or 0.91.0. Configure the proxy and its client key in Pi separately. This extension never configures credentials or changes provider URLs.
 
 Add this field to your **user** `settings.json` in Pi's agent directory. Use your own trusted base URL, not the full `/responses` route. Project settings cannot add destinations.
 

@@ -1,7 +1,7 @@
 ---
 id: process-notification-duplicates
 title: Track upstream pi-processes dual delivery and test for one model-visible message per event
-status: todo
+status: done
 priority: p1
 dependencies: []
 related: [monitor-smoke]

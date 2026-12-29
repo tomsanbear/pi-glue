@@ -82,7 +82,7 @@ async function sandbox(t, folders, upstream, args = [], childFixture = false, pr
   const archives = pkgs.map((p) =>
     resolve("artifacts", `${p.name.replace("@", "").replace("/", "-")}-${p.version}.tgz`),
   );
-  writeFileSync(join(root, "package.json"), '{"private":true}');
+  writeFileSync(join(root, "package.json"), '{"name":"glue-smoke","private":true}');
   execFileSync(
     "npm",
     ["install", "--offline", "--no-audit", "--no-fund", "--ignore-scripts", ...archives],
@@ -431,6 +431,30 @@ test("guided affinity installs a verified child default only with approval and l
     assert.match(await fresh.command("glue install"), /No additional eligible/);
   }
 });
+
+for (const withGlue of [false, true]) {
+  test(`one model-visible message per process event (Glue: ${withGlue})`, async (t) => {
+    const s = await sandbox(
+      t,
+      withGlue ? [proc] : [],
+      withGlue ? [goals, processes] : [processes],
+      [],
+      false,
+      "notifications",
+    );
+    if (withGlue) assert.match(await s.command("glue-cancel"), /active: no monitor hold/);
+    const inspect = async () => JSON.parse(await s.command("smoke-notifications inspect"));
+    await s.command("smoke-notifications context");
+    assert.deepEqual(await inspect(), { summaries: [], calls: 0, launches: [] });
+    await s.command("smoke-notifications wake");
+    await s.until((e) => e.type === "agent_settled");
+    assert.deepEqual(await inspect(), {
+      summaries: ["fixture-success", "fixture-log_match", "fixture-log_match", "fixture-crash"],
+      calls: 1,
+      launches: ["pi-processes:notification"],
+    });
+  });
+}
 
 test("offline discovery archive alone: both integrations missing", async (t) => {
   const s = await sandbox(t, [discovery], []);

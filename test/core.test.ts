@@ -36,6 +36,20 @@ test("separate eligibility from an installed or capable owner", () => {
   }
 });
 
+test("Pi 1.12 admission stays scoped to inspected versions", () => {
+  const found = valid().set(goal, "0.39.4").set(partners[proc], "0.15.0");
+  for (const id of [sub, proc] as const) {
+    assert.equal(inactiveReason(id, found, "1.12.0", false), undefined);
+    for (const host of ["1.11.0", "1.12.0-beta", "1.12.1"])
+      assert.match(inactiveReason(id, found, host, false) ?? "", /Pi/);
+    assert.match(inactiveReason(id, valid().set(goal, "0.39.5"), "1.12.0", false) ?? "", /Goal-X/);
+  }
+  assert.match(
+    inactiveReason(proc, valid().set(partners[proc], "0.15.1"), "1.12.0", false) ?? "",
+    /pi-processes/,
+  );
+});
+
 test("do not assume support for uninspected busy hooks, older event sets or prereleases", () => {
   for (const v of ["0.35.6", "0.36.5", "0.39.3", "0.40.0", "0.36.2-beta", "unknown", "ambiguous"]) {
     assert.match(inactiveReason(sub, valid().set(goal, v), "1.10.0", false) ?? "", /Goal-X/);

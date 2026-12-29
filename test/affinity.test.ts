@@ -54,7 +54,8 @@ test("opt in at user level; malformed and unsupported combinations fail closed",
     assert.ok(
       affinityConfig({ cliproxyAffinity: { endpoints: [endpoint, bad] } }, new Map(), host).reason,
     );
-  for (const version of ["1.10.0-beta", "1.9.9", "1.11.0"])
+  assert.ok(affinityConfig(settings, new Map(), "1.12.0").endpoints);
+  for (const version of ["1.10.0-beta", "1.9.9", "1.11.0", "1.12.1", "1.12.0-beta"])
     assert.match(affinityConfig(settings, new Map(), version).reason ?? "", /unsupported Pi/);
   for (const version of ["unknown", "ambiguous", "0.89.0", "0.91.1", "0.92.0"])
     assert.match(
